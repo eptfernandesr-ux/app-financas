@@ -68,7 +68,8 @@ export function verificar(d: DadosAVerificar): Verificacao {
         const rotulo = [...excel.keys()].find((r) => r.startsWith(inicio))
         if (rotulo) conferir(rotulo, calcular(resumo), excel.get(rotulo))
       }
-      for (const c of d.categorias) conferir(c.nome, totais.get(c.nome) ?? 0, excel.get(c.nome))
+      const comoExcel = totaisPorCategoria(movimentos, tipos, true)
+      for (const c of d.categorias) conferir(c.nome, comoExcel.get(c.nome) ?? 0, excel.get(c.nome))
     }
     return {
       ciclo,

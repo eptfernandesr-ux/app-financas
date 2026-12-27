@@ -1,5 +1,5 @@
 import { emCurso, ordenarCiclos } from './ciclos.ts'
-import { fracaoDasReceitas, type Resumo } from './totais.ts'
+import { eDespesaCorrente, fracaoDasReceitas, type Resumo } from './totais.ts'
 import type { Categoria, Centimos, Ciclo, Metas, Tipo } from './tipos.ts'
 
 // ---------- Período ----------
@@ -64,9 +64,6 @@ export function blocos503020(r: Resumo, metas: Metas): { necessidades: Bloco; de
 }
 
 // ---------- Subidas e alertas ----------
-
-const CORRENTES: ReadonlySet<Tipo> = new Set<Tipo>(['Fixa', 'Essencial variável', 'Discricionária'])
-export const eDespesaCorrente = (t: Tipo) => CORRENTES.has(t)
 
 export type Estado = 'alerta' | 'subiu' | 'igual' | 'desceu'
 

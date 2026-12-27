@@ -118,7 +118,7 @@ describe('gravar o histórico', () => {
   it('guarda as regras aprovadas e apaga tudo a pedido', async () => {
     const e = ler()
     await gravarHistorico(e, 'exemplo.xlsx', base)
-    await guardarRegras([{ id: 'x', texto: 'X', categoria: 'Cafés', sentido: null, valorMin: null, valorMax: null }], base)
+    await guardarRegras([{ id: 'x', texto: 'X', categoria: 'Cafés', sentido: null, valorMin: null, valorMax: null }], ['x'], base)
     expect(await base.regras.count()).toBe(1)
     await apagarTudo(base)
     expect((await Promise.all(base.tables.map((t) => t.count()))).every((n) => n === 0)).toBe(true)

@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import { dataValida } from '../calculo/datas.ts'
-import { METAS_INICIAIS, type Ciclo, type Metas, type MovimentoCalculo } from '../calculo/tipos.ts'
+import { METAS_INICIAIS, type Ciclo, type Metas, type MovimentoCalculo, type Tipo } from '../calculo/tipos.ts'
 import type { CategoriaExcel, ConteudoExcel, PlanoInvestimento, SaldoCiclo, SaldoPoupanca } from '../importacao/excel.ts'
 import type { Regra } from '../importacao/regras.ts'
 
@@ -115,11 +115,35 @@ export async function apagarTudo(base: BaseDeDados = bd): Promise<void> {
   })
 }
 
-/** Substitui as regras aprovadas. */
-export async function guardarRegras(regras: readonly Regra[], base: BaseDeDados = bd): Promise<void> {
+/** Guarda as escolhas feitas na lista de propostas. As regras que não estavam na lista ficam como estão. */
+export async function guardarRegras(aprovadas: readonly Regra[], propostas: readonly string[], base: BaseDeDados = bd): Promise<void> {
   await base.transaction('rw', base.regras, base.definicoes, async () => {
-    await base.regras.clear()
-    await base.regras.bulkAdd([...regras])
+    await base.regras.bulkDelete([...propostas])
+    await base.regras.bulkPut([...aprovadas])
     await base.definicoes.put({ chave: 'regrasRevistas', valor: true })
+  })
+}
+
+export interface Edicao {
+  categoria: string | null
+  tipoManual: Tipo | null
+  nota: string
+}
+
+/** Corrige um movimento e, se pedido, cria a regra para os futuros iguais. Tudo ou nada. */
+export async function editarMovimento(id: string, edicao: Edicao, regra: Regra | null = null, base: BaseDeDados = bd): Promise<void> {
+  await base.transaction('rw', base.movimentos, base.categorias, base.regras, async () => {
+    const m = await base.movimentos.get(id)
+    if (!m) throw new Error('Este movimento já não existe.')
+    const categoria = edicao.categoria === null ? null : await base.categorias.get(edicao.categoria)
+    if (categoria === undefined) throw new Error('Esta categoria já não existe.')
+    await base.movimentos.update(id, {
+      categoria: edicao.categoria,
+      // Escolher o mesmo tipo da categoria é o mesmo que não escolher nenhum.
+      tipoManual: edicao.tipoManual === categoria?.tipo ? null : edicao.tipoManual,
+      nota: edicao.nota.trim(),
+      classificadoPor: edicao.categoria === null ? null : edicao.categoria === m.categoria ? m.classificadoPor : 'manual',
+    })
+    if (regra) await base.regras.put(regra)
   })
 }

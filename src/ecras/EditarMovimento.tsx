@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react'
+import { editarMovimento, type Movimento } from '../armazenamento/bd.ts'
+import type { Dados } from '../armazenamento/useDados.ts'
+import { TIPOS, type Tipo } from '../calculo/tipos.ts'
+import { normalizar, textoParaRegra } from '../importacao/regras.ts'
+import { comSinal, dataCurta } from './comum.tsx'
+
+export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Movimento; dados: Dados; fechar: () => void }) {
+  const janela = useRef<HTMLDialogElement>(null)
+  const [categoria, setCategoria] = useState(m.categoria ?? '')
+  const [tipo, setTipo] = useState<Tipo | ''>(m.tipoManual ?? '')
+  const [nota, setNota] = useState(m.nota)
+  const [aPerguntar, setAPerguntar] = useState(false)
+  const [erro, setErro] = useState('')
+  useEffect(() => janela.current?.showModal(), [])
+
+  const textoRegra = textoParaRegra(m)
+  const tipoDaCategoria = dados.categorias.find((c) => c.nome === categoria)?.tipo
+  const mudouCategoria = categoria !== '' && categoria !== m.categoria
+
+  async function guardar(futuros: boolean) {
+    try {
+      await editarMovimento(
+        m.id,
+        { categoria: categoria || null, tipoManual: tipo || null, nota },
+        futuros && textoRegra !== null
+          ? { id: normalizar(textoRegra), texto: textoRegra, categoria, sentido: m.valor < 0 ? 'saida' : 'entrada', valorMin: null, valorMax: null }
+          : null,
+      )
+      fechar()
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui guardar.')
+    }
+  }
+
+  return (
+    <dialog ref={janela} aria-labelledby="titulo-editar" onClose={fechar}>
+      <h2 id="titulo-editar">{m.descricao}</h2>
+      <p><strong>{comSinal(m.valor)}</strong> · {dataCurta(m.data)} · {m.conta}</p>
+      {m.descricaoOriginal && m.descricaoOriginal !== m.descricao && <p className="legenda">No extrato: {m.descricaoOriginal}</p>}
+      {erro && <p className="aviso" role="alert">{erro}</p>}
+
+      {aPerguntar ? (
+        <>
+          <p>Mudar a categoria para <strong>{categoria}</strong> em quais?</p>
+          <div className="acoes coluna">
+            <button type="button" className="botao" onClick={() => guardar(false)}>Só este</button>
+            {textoRegra !== null ? (
+              <>
+                <button type="button" className="botao" onClick={() => guardar(true)}>Este e os futuros iguais</button>
+                <p className="legenda">
+                  Futuros iguais são {m.valor < 0 ? 'os pagamentos' : 'as entradas'} com "{textoRegra}" na descrição. Os que já estão na app não mudam.
+                </p>
+              </>
+            ) : (
+              <p className="legenda">Esta descrição é comum a movimentos diferentes, por isso não dá para criar uma regra segura para os futuros.</p>
+            )}
+            <button type="button" className="botao secundario" onClick={() => setAPerguntar(false)}>Voltar</button>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); if (mudouCategoria) setAPerguntar(true); else void guardar(false) }}>
+          <div className="campos">
+            <label className="largo">
+              <span>Categoria</span>
+              <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+                <option value="">Por classificar</option>
+                {TIPOS.map((t) => (
+                  <optgroup key={t} label={t}>
+                    {dados.categorias.filter((c) => c.tipo === t).map((c) => <option key={c.nome}>{c.nome}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label className="largo">
+              <span>Tipo, só neste movimento</span>
+              <select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo | '')}>
+                <option value="">{tipoDaCategoria ? `O da categoria (${tipoDaCategoria})` : 'O da categoria'}</option>
+                {TIPOS.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </label>
+            <label className="largo">
+              <span>Nota</span>
+              <textarea rows={2} value={nota} onChange={(e) => setNota(e.target.value)} />
+            </label>
+          </div>
+          <div className="acoes">
+            <button type="submit" className="botao">Guardar</button>
+            <button type="button" className="botao secundario" onClick={fechar}>Cancelar</button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  )
+}

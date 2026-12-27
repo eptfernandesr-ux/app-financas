@@ -1,44 +1,42 @@
-import { useEffect, useMemo, useState } from 'react'
-import { bd, guardarRegras, type Movimento } from '../armazenamento/bd.ts'
+import { useMemo, useState } from 'react'
+import { bd, guardarRegras } from '../armazenamento/bd.ts'
+import type { Dados } from '../armazenamento/useDados.ts'
 import { formatarValor } from '../calculo/dinheiro.ts'
-import type { CategoriaExcel } from '../importacao/excel.ts'
-import { proporRegras, type Proposta } from '../importacao/regras.ts'
+import { proporRegras, type Proposta, type Regra } from '../importacao/regras.ts'
 
-export function Regras({ movimentos, categorias }: { movimentos: Movimento[]; categorias: CategoriaExcel[] }) {
-  const { propostas, ambiguas } = useMemo(() => proporRegras(movimentos, categorias), [movimentos, categorias])
-  const [escolhidas, setEscolhidas] = useState<Set<string> | null>(null)
-  const [estado, setEstado] = useState<'por aprovar' | 'alterada' | 'guardada' | 'erro'>('por aprovar')
+export function Regras({ dados }: { dados: Dados }) {
+  const { movimentos, categorias, regras, regrasRevistas } = dados
+  const { propostas, ambiguas, outras } = useMemo(() => {
+    const guardadas = new Map(regras.map((r) => [r.id, r]))
+    const p = proporRegras(movimentos, categorias)
+    // Uma regra em vigor com outra categoria ganha à proposta: foi uma decisão tua.
+    const semConflito = p.propostas.filter((x) => (guardadas.get(x.id)?.categoria ?? x.categoria) === x.categoria)
+    const ids = new Set(semConflito.map((x) => x.id))
+    return { propostas: semConflito, ambiguas: p.ambiguas, outras: regras.filter((r) => !ids.has(r.id)) }
+  }, [movimentos, categorias, regras])
 
-  useEffect(() => {
-    let ativo = true
-    void Promise.all([bd.definicoes.get('regrasRevistas'), bd.regras.toCollection().primaryKeys()]).then(([revistas, ids]) => {
-      if (!ativo) return
-      setEscolhidas(new Set(revistas ? ids : propostas.filter((p) => !p.duvida).map((p) => p.id)))
-      setEstado(revistas ? 'guardada' : 'por aprovar')
-    })
-    return () => { ativo = false }
-  }, [propostas])
+  // Só o que mudaste e ainda não guardaste; o resto vem sempre da base de dados.
+  const [mudancas, setMudancas] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [erro, setErro] = useState(false)
+  const emVigor = new Set(regras.map((r) => r.id))
+  const escolhida = (p: Proposta) => mudancas.get(p.id) ?? (emVigor.has(p.id) || (!regrasRevistas && !p.duvida))
+  const aprovadas = propostas.filter(escolhida)
+  const porGuardar = !regrasRevistas || mudancas.size > 0
 
-  if (!escolhidas) return null
-  const alternar = (id: string) => {
-    const novas = new Set(escolhidas)
-    if (!novas.delete(id)) novas.add(id)
-    setEscolhidas(novas)
-    setEstado('alterada')
+  const guardar = () => {
+    const limpas = aprovadas.map(({ vezes: _v, duvida: _d, ...regra }): Regra => regra)
+    guardarRegras(limpas, propostas.map((p) => p.id)).then(
+      () => { setMudancas(new Map()); setErro(false) },
+      () => setErro(true),
+    )
   }
-  const guardar = () =>
-    guardarRegras(
-      propostas.filter((p) => escolhidas.has(p.id)).map(({ vezes: _v, duvida: _d, ...regra }) => regra),
-    ).then(() => setEstado('guardada'), () => setEstado('erro'))
 
-  const seguras = propostas.filter((p) => !p.duvida)
-  const duvidosas = propostas.filter((p) => p.duvida)
   const lista = (itens: Proposta[]) => (
     <ul className="regras">
       {itens.map((p) => (
         <li key={p.id}>
           <label>
-            <input type="checkbox" checked={escolhidas.has(p.id)} onChange={() => alternar(p.id)} />
+            <input type="checkbox" checked={escolhida(p)} onChange={() => setMudancas(new Map(mudancas).set(p.id, !escolhida(p)))} />
             <span>
               <strong>{p.texto}</strong> → {p.categoria}
               <small>
@@ -52,10 +50,25 @@ export function Regras({ movimentos, categorias }: { movimentos: Movimento[]; ca
       ))}
     </ul>
   )
+  const seguras = propostas.filter((p) => !p.duvida)
+  const duvidosas = propostas.filter((p) => p.duvida)
   return (
     <section className="cartao">
       <h2>Regras de classificação</h2>
       <p>Tiradas do teu histórico. As que ficarem com visto serão usadas nos próximos extratos. O resto fica "Por classificar" e a app pergunta-te.</p>
+      {outras.length > 0 && (
+        <details>
+          <summary>Criadas nas tuas correções ({outras.length})</summary>
+          <ul className="regras">
+            {outras.map((r) => (
+              <li key={r.id} className="com-botao">
+                <span><strong>{r.texto}</strong> → {r.categoria}</span>
+                <button type="button" className="botao secundario" onClick={() => void bd.regras.delete(r.id)}>Apagar</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <details>
         <summary>Seguras ({seguras.length})</summary>
         {lista(seguras)}
@@ -76,11 +89,9 @@ export function Regras({ movimentos, categorias }: { movimentos: Movimento[]; ca
         </ul>
       </details>
       <div className="acoes">
-        <button className="botao" disabled={estado === 'guardada'} onClick={guardar}>Aprovar {escolhidas.size} regras</button>
+        <button className="botao" disabled={!porGuardar} onClick={guardar}>Aprovar {aprovadas.length} regras</button>
         <span role="status">
-          {estado === 'guardada' && '✓ Regras aprovadas'}
-          {estado === 'alterada' && 'Alterações por guardar'}
-          {estado === 'erro' && 'Não consegui guardar. Tenta outra vez.'}
+          {erro ? 'Não consegui guardar. Tenta outra vez.' : !porGuardar ? '✓ Regras aprovadas' : mudancas.size > 0 && 'Alterações por guardar'}
         </span>
       </div>
     </section>

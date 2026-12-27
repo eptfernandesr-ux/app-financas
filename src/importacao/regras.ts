@@ -41,6 +41,13 @@ function essencia(descricao: string): string {
   return descricao.replace(/\s*\(.*$/, '').replace(/\s+[–-]\s.*$/, '').trim()
 }
 
+/** Texto para uma regra "este e os futuros iguais", ou `null` se for vago demais para ser seguro. */
+export function textoParaRegra(m: { descricao: string; descricaoOriginal: string | null; conta: string }): string | null {
+  const texto = essencia(m.descricaoOriginal ?? m.descricao)
+  const id = normalizar(texto)
+  return id.length < 2 || GENERICO.test(id) || normalizar(m.conta).split(' ').includes(id) ? null : texto
+}
+
 /** `MB WAY de 15-16 €` na folha Categorias limita o valor das regras por telefone. */
 function limitesMbWay(exemplos: string): { min: Centimos; max: Centimos } | null {
   const m = exemplos.match(/MB WAY de (\d+)\s*[-–]\s*(\d+)\s*€/i)

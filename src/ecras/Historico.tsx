@@ -1,45 +1,22 @@
-import { useCallback, useEffect, useState } from 'react'
-import { apagarTudo, bd, gravarHistorico, type Importacao, type Movimento } from '../armazenamento/bd.ts'
-import type { CategoriaExcel, ConteudoExcel, SaldoCiclo } from '../importacao/excel.ts'
-import { lerGestor } from '../importacao/excel.ts'
+import { useMemo, useState } from 'react'
+import { apagarTudo, gravarHistorico } from '../armazenamento/bd.ts'
+import type { Dados } from '../armazenamento/useDados.ts'
+import { lerGestor, type ConteudoExcel } from '../importacao/excel.ts'
 import { verificar } from '../importacao/verificacao.ts'
-import type { Ciclo } from '../calculo/tipos.ts'
+import { dataCurta } from './comum.tsx'
 import { Regras } from './Regras.tsx'
 import { VerificacaoTotais } from './VerificacaoTotais.tsx'
 
-interface Guardado {
-  importacao: Importacao | undefined
-  movimentos: Movimento[]
-  categorias: CategoriaExcel[]
-  ciclos: Ciclo[]
-  saldos: SaldoCiclo[]
-}
-
-const mensagem = (e: unknown) => (e instanceof Error ? e.message : 'Aconteceu um erro inesperado.')
-const dataCurta = (d: string) => d.split('-').reverse().join('/')
-
-export function Historico() {
-  const [guardado, setGuardado] = useState<Guardado | null>(null)
+export function Historico({ dados }: { dados: Dados }) {
   const [previa, setPrevia] = useState<{ nome: string; conteudo: ConteudoExcel } | null>(null)
   const [ocupado, setOcupado] = useState('')
   const [erro, setErro] = useState('')
   const [aApagar, setAApagar] = useState(false)
-
-  const carregar = useCallback(async () => {
-    try {
-      const [importacao, movimentos, categorias, ciclos, saldos] = await Promise.all([
-        bd.importacoes.toCollection().first(),
-        bd.movimentos.toArray(),
-        bd.categorias.toArray(),
-        bd.ciclos.orderBy('inicio').toArray(),
-        bd.saldos.toArray(),
-      ])
-      setGuardado({ importacao, movimentos, categorias, ciclos, saldos })
-    } catch (e) {
-      setErro(`Não consegui abrir os dados neste browser. ${mensagem(e)}`)
-    }
-  }, [])
-  useEffect(() => void carregar(), [carregar])
+  const vazio = dados.movimentos.length === 0
+  const verificacao = useMemo(
+    () => (vazio ? previa && verificar(previa.conteudo) : verificar({ ...dados, totaisExcel: null })),
+    [vazio, previa, dados],
+  )
 
   async function executar(texto: string, tarefa: () => Promise<void>) {
     setErro('')
@@ -47,12 +24,11 @@ export function Historico() {
     try {
       await tarefa()
     } catch (e) {
-      setErro(mensagem(e))
+      setErro(e instanceof Error ? e.message : 'Aconteceu um erro inesperado.')
     } finally {
       setOcupado('')
     }
   }
-
   const abrir = (ficheiro: File) =>
     executar('A ler o Excel…', async () => {
       setPrevia(null)
@@ -64,21 +40,19 @@ export function Historico() {
       // Pede ao browser que não apague os dados por falta de espaço.
       await navigator.storage?.persist?.().catch(() => false)
       setPrevia(null)
-      await carregar()
+      location.hash = '#/mais'
       scrollTo(0, 0)
     })
   const apagar = () =>
     executar('A apagar…', async () => {
       await apagarTudo()
       setAApagar(false)
-      await carregar()
       scrollTo(0, 0)
     })
 
-  const vazio = guardado !== null && guardado.movimentos.length === 0
   return (
-    <main>
-      <h1>Histórico</h1>
+    <>
+      <h1>Mais</h1>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       <p role="status" className={ocupado ? '' : 'vazio'}>{ocupado}</p>
 
@@ -103,38 +77,36 @@ export function Historico() {
       )}
 
       {vazio && previa && (
-        <>
-          <section className="cartao">
-            <h2>Vai entrar</h2>
-            <p>{previa.nome}</p>
-            <Contagens {...previa.conteudo} />
-            {previa.conteudo.avisos.length > 0 && (
-              <div className="aviso">
-                <strong>Vê isto antes de gravar</strong>
-                <ul>{previa.conteudo.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
-              </div>
-            )}
-            <div className="acoes">
-              <button className="botao" disabled={ocupado !== ''} onClick={gravar}>Gravar na app</button>
-              <button className="botao secundario" disabled={ocupado !== ''} onClick={() => setPrevia(null)}>Cancelar</button>
+        <section className="cartao">
+          <h2>Vai entrar</h2>
+          <p>{previa.nome}</p>
+          <Contagens {...previa.conteudo} />
+          {previa.conteudo.avisos.length > 0 && (
+            <div className="aviso">
+              <strong>Vê isto antes de gravar</strong>
+              <ul>{previa.conteudo.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
             </div>
-          </section>
-          <VerificacaoTotais verificacao={verificar(previa.conteudo)} />
-        </>
+          )}
+          <div className="acoes">
+            <button className="botao" disabled={ocupado !== ''} onClick={gravar}>Gravar na app</button>
+            <button className="botao secundario" disabled={ocupado !== ''} onClick={() => setPrevia(null)}>Cancelar</button>
+          </div>
+        </section>
       )}
 
-      {guardado && !vazio && (
+      {!vazio && (
         <>
+          <Regras dados={dados} />
           <section className="cartao">
-            <h2>Gravado neste dispositivo</h2>
-            {guardado.importacao && (
-              <p>{guardado.importacao.ficheiro}, importado a {new Date(guardado.importacao.feitaEm).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}</p>
+            <h2>Histórico importado</h2>
+            {dados.importacao && (
+              <p>{dados.importacao.ficheiro}, importado a {new Date(dados.importacao.feitaEm).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}</p>
             )}
-            <Contagens {...guardado} />
+            <Contagens {...dados} />
             <div className="acoes">
               {aApagar ? (
                 <div className="aviso">
-                  <p>Isto apaga da app todos os movimentos, ciclos e regras. O teu Excel não é alterado. Queres continuar?</p>
+                  <p>Isto apaga da app todos os movimentos, correções, notas, ciclos e regras. O teu Excel não é alterado. Queres continuar?</p>
                   <div className="acoes">
                     <button className="botao perigo" disabled={ocupado !== ''} onClick={apagar}>Apagar tudo</button>
                     <button className="botao secundario" onClick={() => setAApagar(false)}>Cancelar</button>
@@ -145,11 +117,10 @@ export function Historico() {
               )}
             </div>
           </section>
-          <VerificacaoTotais verificacao={verificar({ ...guardado, totaisExcel: null })} />
-          <Regras movimentos={guardado.movimentos} categorias={guardado.categorias} />
         </>
       )}
-    </main>
+      {verificacao && <VerificacaoTotais verificacao={verificacao} />}
+    </>
   )
 }
 
@@ -164,7 +135,7 @@ function Contagens({ movimentos, categorias, ciclos }: {
   return (
     <dl>
       <div><dt>Movimentos</dt><dd>{movimentos.length}</dd></div>
-      {[...contas].map(([c, n]) => <div key={c}><dt>{c}</dt><dd>{n}</dd></div>)}
+      {[...contas].sort().map(([c, n]) => <div key={c}><dt>{c}</dt><dd>{n}</dd></div>)}
       <div><dt>Datas</dt><dd>{dataCurta(datas[0]!)} a {dataCurta(datas.at(-1)!)}</dd></div>
       <div><dt>Ciclos</dt><dd>{ciclos.length}</dd></div>
       <div><dt>Categorias</dt><dd>{categorias.length}</dd></div>
