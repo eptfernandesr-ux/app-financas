@@ -3,13 +3,12 @@ import 'fake-indexeddb/auto'
 import { strToU8, zipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { METAS_INICIAIS } from '../src/calculo/tipos.ts'
-import { BaseDeDados, gravarImportacao, guardarMetas, lerMetas, type Importacao, type Movimento } from '../src/armazenamento/bd.ts'
+import { BaseDeDados, guardarMetas, lerMetas, validarMovimento, type Movimento } from '../src/armazenamento/bd.ts'
 import { lerXlsx } from '../src/ficheiros/xlsx.ts'
 
-const importacao: Importacao = { id: 'i1', feitaEm: '2030-01-01T10:00:00Z', ficheiro: 'exemplo', origem: 'bpi' }
 const movimento = (id: string, extra: Partial<Movimento> = {}): Movimento => ({
   id, data: '2030-01-05', conta: 'A', valor: -25, categoria: null, descricao: 'Portagem', descricaoOriginal: 'PORTAGEM',
-  nota: '', classificadoPor: null, pendente: false, importacaoId: 'i1', ...extra,
+  nota: '', classificadoPor: null, pendente: false, ordem: 1, importacaoId: 'i1', ...extra,
 })
 
 describe('base de dados', () => {
@@ -18,16 +17,12 @@ describe('base de dados', () => {
   afterEach(() => base.delete())
 
   it('guarda dois movimentos iguais e legítimos no mesmo dia', async () => {
-    await gravarImportacao(importacao, [movimento('1'), movimento('2')], base)
+    await base.movimentos.bulkAdd([movimento('1'), movimento('2')])
     expect(await base.movimentos.where('[conta+data+valor]').equals(['A', '2030-01-05', -25]).count()).toBe(2)
   })
-  it('grava tudo ou nada', async () => {
-    await expect(gravarImportacao(importacao, [movimento('1'), movimento('1')], base)).rejects.toThrow()
-    expect([await base.movimentos.count(), await base.importacoes.count()]).toEqual([0, 0])
-  })
-  it('recusa cêntimos partidos e datas impossíveis', async () => {
-    await expect(gravarImportacao(importacao, [movimento('1', { valor: 1.5 })], base)).rejects.toThrow('cêntimos')
-    await expect(gravarImportacao(importacao, [movimento('1', { data: '2030-02-30' })], base)).rejects.toThrow('Data')
+  it('recusa cêntimos partidos e datas impossíveis', () => {
+    expect(() => validarMovimento(movimento('1', { valor: 1.5 }))).toThrow('cêntimos')
+    expect(() => validarMovimento(movimento('1', { data: '2030-02-30' }))).toThrow('Data')
   })
   it('usa as metas iniciais até serem alteradas', async () => {
     expect(await lerMetas(base)).toEqual(METAS_INICIAIS)

@@ -1,6 +1,8 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Table } from 'dexie'
 import { dataValida } from '../calculo/datas.ts'
-import { METAS_INICIAIS, type Categoria, type Ciclo, type Metas, type MovimentoCalculo } from '../calculo/tipos.ts'
+import { METAS_INICIAIS, type Ciclo, type Metas, type MovimentoCalculo } from '../calculo/tipos.ts'
+import type { CategoriaExcel, ConteudoExcel, PlanoInvestimento, SaldoCiclo, SaldoPoupanca } from '../importacao/excel.ts'
+import type { Regra } from '../importacao/regras.ts'
 
 export interface Movimento extends MovimentoCalculo {
   id: string
@@ -12,6 +14,8 @@ export interface Movimento extends MovimentoCalculo {
   /** Quem decidiu a categoria. `manual` nunca é substituída por uma regra. */
   classificadoPor: 'excel' | 'regra' | 'manual' | null
   pendente: boolean
+  /** Desempata movimentos do mesmo dia, pela ordem de origem. */
+  ordem: number
   /** `null` quando foi acrescentado à mão. */
   importacaoId: string | null
 }
@@ -28,17 +32,20 @@ export interface CicloGuardado extends Ciclo {
   nota: string
 }
 
-interface Definicao {
-  chave: 'metas'
-  valor: Metas
-}
+type Definicao = { chave: 'metas'; valor: Metas } | { chave: 'regrasRevistas'; valor: boolean }
 
 export class BaseDeDados extends Dexie {
   movimentos!: EntityTable<Movimento, 'id'>
-  categorias!: EntityTable<Categoria, 'nome'>
+  categorias!: EntityTable<CategoriaExcel, 'nome'>
   ciclos!: EntityTable<CicloGuardado, 'etiqueta'>
   importacoes!: EntityTable<Importacao, 'id'>
-  definicoes!: EntityTable<Definicao, 'chave'>
+  definicoes!: Table<Definicao, Definicao['chave']>
+  regras!: EntityTable<Regra, 'id'>
+  /** Saldos de controlo por conta e ciclo. */
+  saldos!: Table<SaldoCiclo, [string, string]>
+  /** Histórico dos saldos das poupanças: um registo por atualização. */
+  poupancas!: Table<SaldoPoupanca, number>
+  planos!: EntityTable<PlanoInvestimento, 'categoria'>
 
   constructor(nome = 'financas') {
     super(nome)
@@ -48,6 +55,12 @@ export class BaseDeDados extends Dexie {
       ciclos: 'etiqueta, inicio',
       importacoes: 'id, feitaEm',
       definicoes: 'chave',
+    })
+    this.version(2).stores({
+      regras: 'id, categoria',
+      saldos: '[conta+ciclo]',
+      poupancas: '++, conta, data',
+      planos: 'categoria',
     })
   }
 }
@@ -61,25 +74,52 @@ export function validarMovimento(m: Movimento): void {
 }
 
 export async function lerMetas(base: BaseDeDados = bd): Promise<Metas> {
-  return { ...METAS_INICIAIS, ...(await base.definicoes.get('metas'))?.valor }
+  const guardadas = await base.definicoes.get('metas')
+  return { ...METAS_INICIAIS, ...(guardadas?.chave === 'metas' ? guardadas.valor : {}) }
 }
 
 export async function guardarMetas(metas: Metas, base: BaseDeDados = bd): Promise<void> {
   await base.definicoes.put({ chave: 'metas', valor: metas })
 }
 
-/** Grava uma importação inteira ou nada. */
-export async function gravarImportacao(
-  importacao: Importacao,
-  movimentos: readonly Movimento[],
-  base: BaseDeDados = bd,
-): Promise<void> {
-  for (const m of movimentos) {
-    validarMovimento(m)
-    if (m.importacaoId !== importacao.id) throw new Error('Movimento de outra importação.')
-  }
-  await base.transaction('rw', base.importacoes, base.movimentos, async () => {
+/** Grava o histórico do Excel inteiro ou nada. Só com a app vazia, para nunca duplicar. */
+export async function gravarHistorico(conteudo: ConteudoExcel, ficheiro: string, base: BaseDeDados = bd): Promise<void> {
+  const importacao: Importacao = { id: crypto.randomUUID(), feitaEm: new Date().toISOString(), ficheiro, origem: 'excel' }
+  const movimentos = conteudo.movimentos.map(({ linha, ...m }): Movimento => ({
+    ...m,
+    id: crypto.randomUUID(),
+    ordem: linha,
+    descricaoOriginal: null,
+    classificadoPor: m.categoria === null ? null : 'excel',
+    pendente: false,
+    importacaoId: importacao.id,
+  }))
+  movimentos.forEach(validarMovimento)
+  await base.transaction('rw', base.tables, async () => {
+    if ((await base.movimentos.count()) > 0) throw new Error('A app já tem movimentos. Apaga primeiro o histórico importado.')
+    await Promise.all(base.tables.map((t) => t.clear()))
     await base.importacoes.add(importacao)
-    await base.movimentos.bulkAdd([...movimentos])
+    await base.movimentos.bulkAdd(movimentos)
+    await base.categorias.bulkAdd(conteudo.categorias)
+    await base.ciclos.bulkAdd(conteudo.ciclos)
+    await base.saldos.bulkAdd(conteudo.saldos)
+    await base.poupancas.bulkAdd(conteudo.poupancas)
+    await base.planos.bulkAdd(conteudo.planos)
+    await guardarMetas(conteudo.metas, base)
+  })
+}
+
+export async function apagarTudo(base: BaseDeDados = bd): Promise<void> {
+  await base.transaction('rw', base.tables, async () => {
+    await Promise.all(base.tables.map((t) => t.clear()))
+  })
+}
+
+/** Substitui as regras aprovadas. */
+export async function guardarRegras(regras: readonly Regra[], base: BaseDeDados = bd): Promise<void> {
+  await base.transaction('rw', base.regras, base.definicoes, async () => {
+    await base.regras.clear()
+    await base.regras.bulkAdd([...regras])
+    await base.definicoes.put({ chave: 'regrasRevistas', valor: true })
   })
 }
