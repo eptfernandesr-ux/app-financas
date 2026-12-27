@@ -53,3 +53,13 @@ export function formatarPercentagem(fracao: number | null): string {
   const sinal = fracao < 0 && decimas > 0 ? MENOS : ''
   return `${sinal}${Math.floor(decimas / 10)},${decimas % 10}%`
 }
+
+/** `20`, `20,5` ou `−7,13%` → fração. `null` se não for claro. */
+export function lerPercentagem(texto: string): number | null {
+  const centesimas = lerValor(texto.replace('%', ''))
+  return centesimas === null ? null : centesimas / 10000
+}
+
+/** Valores para um campo editável: `23,4` sem símbolo e sem espaços. */
+export const textoValor = (c: Centimos | null) => (c === null ? '' : `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')}`)
+export const textoPercentagem = (f: number | null) => (f === null ? '' : textoValor(Math.round(f * 10000)).replace(/,?0+$/, ''))

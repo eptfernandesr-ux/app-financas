@@ -5,8 +5,6 @@ import { lerGestor, type ConteudoExcel } from '../importacao/excel.ts'
 import { saldosDeControlo } from '../importacao/plano.ts'
 import { verificar } from '../importacao/verificacao.ts'
 import { dataCurta } from './comum.tsx'
-import { Extratos } from './Extratos.tsx'
-import { Regras } from './Regras.tsx'
 import { VerificacaoTotais } from './VerificacaoTotais.tsx'
 
 /** Saldos do Excel, completados com os dos extratos importados depois. */
@@ -63,7 +61,6 @@ export function Historico({ dados }: { dados: Dados }) {
 
   return (
     <>
-      <h1>Mais</h1>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       <p role="status" className={ocupado ? '' : 'vazio'}>{ocupado}</p>
 
@@ -107,8 +104,6 @@ export function Historico({ dados }: { dados: Dados }) {
 
       {!vazio && (
         <>
-          <Extratos dados={dados} />
-          <Regras dados={dados} />
           <section className="cartao">
             <h2>Dados na app</h2>
             {importacao && (
@@ -118,7 +113,7 @@ export function Historico({ dados }: { dados: Dados }) {
             <div className="acoes">
               {aApagar ? (
                 <div className="aviso">
-                  <p>Isto apaga da app todos os movimentos, correções, notas, ciclos e regras. O teu Excel não é alterado. Queres continuar?</p>
+                  <p>Isto apaga da app todos os movimentos, correções, notas, ciclos, regras, metas, saldos e planos. O teu Excel não é alterado. Faz primeiro uma cópia de segurança. Queres continuar?</p>
                   <div className="acoes">
                     <button className="botao perigo" disabled={ocupado !== ''} onClick={apagar}>Apagar tudo</button>
                     <button className="botao secundario" onClick={() => setAApagar(false)}>Cancelar</button>

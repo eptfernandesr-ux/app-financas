@@ -3,7 +3,7 @@ import type { Ciclo, DataISO } from './tipos.ts'
 
 export const emCurso = (c: Ciclo) => c.fim === null
 
-export function ordenarCiclos(ciclos: readonly Ciclo[]): Ciclo[] {
+export function ordenarCiclos<C extends Ciclo>(ciclos: readonly C[]): C[] {
   return [...ciclos].sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0))
 }
 
@@ -13,7 +13,7 @@ export function cicloDaData(ciclos: readonly Ciclo[], data: DataISO): Ciclo | nu
 
 /** Fecha o ciclo em curso na véspera do novo ordenado e abre o seguinte. Não altera a lista recebida. */
 export function abrirCiclo(ciclos: readonly Ciclo[], dataOrdenado: DataISO): Ciclo[] {
-  const lista = ordenarCiclos(ciclos)
+  const lista: Ciclo[] = ordenarCiclos(ciclos)
   const etiqueta = etiquetaDoCiclo(dataOrdenado)
   const ultimo = lista.at(-1)
   if (ultimo && dataOrdenado <= ultimo.inicio) {

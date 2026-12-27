@@ -271,7 +271,7 @@ describe('gravar e desfazer', () => {
   })
   afterEach(() => base.delete())
   const estado = async (): Promise<EstadoApp> => app(await base.movimentos.toArray(), { poupancas: await base.poupancas.toArray(), regras: await base.regras.toArray() })
-  const tudo = async () => Object.fromEntries(await Promise.all(base.tables.map(async (t) => [t.name, await t.toArray()])))
+  const tudo = async () => Object.fromEntries(await Promise.all(base.tables.map(async (t) => [t.name, (await t.toArray()).filter((x) => x.chave !== 'ultimaAlteracao')])))
   const exemplo = extrato([
     linha('2030-03-05', 'Loja Azul ·', -500), linha('2030-03-15', 'Nova ·', -900), linha('2030-03-20', 'Empresa ·', 101000),
   ], { poupanca: { data: '2030-03-20', saldo: 5200 } })

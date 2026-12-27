@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { bd, guardarRegras } from '../armazenamento/bd.ts'
+import { apagarRegra, guardarRegras } from '../armazenamento/bd.ts'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { formatarValor } from '../calculo/dinheiro.ts'
 import { proporRegras, type Proposta, type Regra } from '../importacao/regras.ts'
@@ -54,7 +54,6 @@ export function Regras({ dados }: { dados: Dados }) {
   const duvidosas = propostas.filter((p) => p.duvida)
   return (
     <section className="cartao">
-      <h2>Regras de classificação</h2>
       <p>Tiradas do teu histórico. As que ficarem com visto serão usadas nos próximos extratos. O resto fica "Por classificar" e a app pergunta-te.</p>
       {outras.length > 0 && (
         <details>
@@ -63,7 +62,7 @@ export function Regras({ dados }: { dados: Dados }) {
             {outras.map((r) => (
               <li key={r.id} className="com-botao">
                 <span><strong>{r.texto}</strong> → {r.categoria}</span>
-                <button type="button" className="botao secundario" onClick={() => void bd.regras.delete(r.id)}>Apagar</button>
+                <button type="button" className="botao secundario" onClick={() => void apagarRegra(r.id)}>Apagar</button>
               </li>
             ))}
           </ul>

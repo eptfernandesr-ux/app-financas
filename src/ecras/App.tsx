@@ -3,10 +3,11 @@ import { useDados, type Dados } from '../armazenamento/useDados.ts'
 import type { Escolha } from '../calculo/analise.ts'
 import { escolhaInicial, montarPainel } from '../calculo/painel.ts'
 import { Categorias } from './Categorias.tsx'
-import { Historico } from './Historico.tsx'
+import { Mais } from './Mais.tsx'
 import { Movimentos } from './Movimentos.tsx'
 import { NovoCiclo } from './NovoCiclo.tsx'
 import { EcraPainel } from './Painel.tsx'
+import { Poupanca } from './Poupanca.tsx'
 
 const SEPARADORES: [string, string, ReactNode][] = [
   ['painel', 'Painel', <path d="M4 20V10M10 20V4M16 20v-8M21 20H3" />],
@@ -48,8 +49,8 @@ export function App() {
         {dados !== undefined && !('erro' in dados) && <NovoCiclo dados={dados} />}
         {dados === undefined ? <p role="status">A abrir…</p>
           : 'erro' in dados ? <p className="aviso" role="alert">Não consegui abrir os dados neste browser. {dados.erro}</p>
-            : separador === 'mais' ? <Historico dados={dados} />
-              : separador === 'poupanca' ? <Poupanca />
+            : separador === 'mais' ? <Mais dados={dados} pagina={rota[1]} />
+              : separador === 'poupanca' ? <Poupanca dados={dados} />
                 : <Consulta dados={dados} separador={separador} detalhe={rota[1]} />}
       </main>
       <nav aria-label="Ecrãs">
@@ -78,13 +79,4 @@ function Consulta({ dados, separador, detalhe }: { dados: Dados; separador: stri
   if (separador === 'movimentos') return <Movimentos dados={dados} soPorClassificar={detalhe === 'por-classificar'} />
   if (separador === 'categorias') return <Categorias {...comum} aberta={detalhe} />
   return <EcraPainel {...comum} />
-}
-
-function Poupanca() {
-  return (
-    <>
-      <h1>Poupança e investimentos</h1>
-      <p>Este ecrã é feito na fase 5. Os saldos e os planos do Excel já estão guardados na app.</p>
-    </>
-  )
 }

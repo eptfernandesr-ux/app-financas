@@ -5,6 +5,7 @@ import { comentar } from '../calculo/comentario.ts'
 import { formatarPercentagem, formatarValor } from '../calculo/dinheiro.ts'
 import { contasDaCasa } from '../calculo/painel.ts'
 import { Barra, blocoDoTipo, comSinal, ligacaoCategoria, SeletorPeriodo, textoVariacao, type PropsConsulta } from './comum.tsx'
+import { AvisoCopia } from './Copia.tsx'
 import { Evolucao } from './Evolucao.tsx'
 
 export function EcraPainel(props: PropsConsulta) {
@@ -29,10 +30,13 @@ export function EcraPainel(props: PropsConsulta) {
   return (
     <>
       <h1>Painel</h1>
+      <AvisoCopia dados={dados} />
       <SeletorPeriodo {...props} />
       {porClassificar > 0 && (
         <p className="aviso"><a href="#/movimentos/por-classificar">{porClassificar === 1 ? '1 movimento' : `${porClassificar} movimentos`} por classificar</a></p>
       )}
+
+      {p.periodo.ciclos.length === 1 && p.periodo.ciclos[0]!.nota && <p className="nota">Nota: {p.periodo.ciclos[0]!.nota}</p>}
 
       <section className="numeros" aria-label="Resumo">
         {numeros.map(([nome, valor, dif]) => (

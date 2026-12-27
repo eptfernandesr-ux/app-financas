@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Dados } from '../armazenamento/useDados.ts'
 import type { Escolha } from '../calculo/analise.ts'
 import { emCurso } from '../calculo/ciclos.ts'
@@ -28,6 +29,64 @@ export function textoVariacao(atual: Centimos, anterior: Centimos): string {
   const d = atual - anterior
   if (d === 0) return 'igual'
   return anterior > 0 ? `${comSinal(d)} (${d > 0 ? '+' : ''}${formatarPercentagem(d / anterior)})` : comSinal(d)
+}
+
+/** Hoje no calendário deste dispositivo. */
+export function hojeISO(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+export const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
+export const mensagemErro = (e: unknown) => (e instanceof Error ? e.message : 'Aconteceu um erro inesperado.')
+
+/** Janela com um formulário. `guardar` devolve um texto se faltar alguma coisa; se correr bem, a janela fecha. */
+export function JanelaFormulario({ titulo, fechar, guardar, botao = 'Guardar', extra, children }: {
+  titulo: string
+  fechar: () => void
+  guardar: () => string | Promise<void>
+  botao?: string
+  extra?: ReactNode
+  children: ReactNode
+}) {
+  const janela = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  const [erro, setErro] = useState('')
+  useEffect(() => janela.current?.showModal(), [])
+  const submeter = () => {
+    const r = guardar()
+    if (typeof r === 'string') setErro(r)
+    else r.then(fechar, (e: unknown) => setErro(mensagemErro(e)))
+  }
+  return (
+    <dialog ref={janela} aria-labelledby={id} onClose={fechar}>
+      <h2 id={id}>{titulo}</h2>
+      <form onSubmit={(e) => { e.preventDefault(); submeter() }}>
+        {children}
+        {erro && <p className="aviso" role="alert">{erro}</p>}
+        <div className="acoes">
+          <button type="submit" className="botao">{botao}</button>
+          <button type="button" className="botao secundario" onClick={fechar}>Cancelar</button>
+          {extra}
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
+export function CampoTexto({ nome, valor, mudar, numero = false, largo = false, exemplo }: {
+  nome: string
+  valor: string
+  mudar: (v: string) => void
+  numero?: boolean
+  largo?: boolean
+  exemplo?: string
+}) {
+  return (
+    <label className={largo ? 'largo' : ''}>
+      <span>{nome}</span>
+      <input type="text" inputMode={numero ? 'decimal' : 'text'} value={valor} placeholder={exemplo} onChange={(e) => mudar(e.target.value)} />
+    </label>
+  )
 }
 
 export function OpcoesCategoria({ categorias }: { categorias: readonly Categoria[] }) {

@@ -6,7 +6,7 @@ import { lerValor } from '../calculo/dinheiro.ts'
 import type { Centimos, DataISO } from '../calculo/tipos.ts'
 import { lerColado } from '../importacao/extratos.ts'
 import { classificar } from '../importacao/regras.ts'
-import { comSinal, dataCurta, OpcoesCategoria } from './comum.tsx'
+import { comSinal, dataCurta, hojeISO, OpcoesCategoria } from './comum.tsx'
 
 interface Linha {
   data: DataISO
@@ -18,11 +18,6 @@ interface Linha {
   incluir: boolean
 }
 
-function hoje(): DataISO {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: string[]; fechar: () => void }) {
   const janela = useRef<HTMLDialogElement>(null)
   useEffect(() => janela.current?.showModal(), [])
@@ -30,7 +25,7 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
   const [conta, setConta] = useState(contas.find((c) => /revolut/i.test(c)) ?? contas[0] ?? '')
   const [erro, setErro] = useState('')
   // Um só
-  const [data, setData] = useState(hoje)
+  const [data, setData] = useState(hojeISO)
   const [descricao, setDescricao] = useState('')
   const [valor, setValor] = useState('')
   const [entrada, setEntrada] = useState(false)
@@ -60,7 +55,7 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
     }])
   }
   function rever() {
-    const lidas = lerColado(texto, hoje())
+    const lidas = lerColado(texto, hojeISO())
     const vistos = new Map<string, number>()
     setErro(lidas.length ? '' : 'Cola pelo menos uma linha.')
     setFalhadas(lidas.filter((l) => !l.movimento).map((l) => l.texto))
