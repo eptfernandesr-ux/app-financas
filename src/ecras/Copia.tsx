@@ -4,10 +4,21 @@ import { criarCopia, DIAS_ENTRE_COPIAS, diasDesdeCopia, escreverCopia, estaCifra
 import type { Dados } from '../armazenamento/useDados.ts'
 import { folhasParaExportar } from '../calculo/exportar.ts'
 import { criarXlsx } from '../ficheiros/criarXlsx.ts'
+import { eIOS } from '../instalacao.ts'
 import { dataCurta, dataHora, hojeISO, mensagemErro } from './comum.tsx'
 
-/** Entrega o ficheiro ao utilizador, sem sair do dispositivo. */
-function descarregar(bytes: Uint8Array<ArrayBuffer>, nome: string, tipo: string) {
+/** Entrega o ficheiro ao utilizador e diz onde ficou. `null` se a pessoa desistiu. */
+async function entregar(bytes: Uint8Array<ArrayBuffer>, nome: string, tipo: string): Promise<string | null> {
+  // Numa app instalada no iPhone, a descarga normal pode não funcionar: abre-se o menu Partilhar, onde há "Guardar em Ficheiros".
+  const ficheiro = new File([bytes], nome, { type: tipo })
+  if (eIOS() && navigator.canShare?.({ files: [ficheiro] })) {
+    try {
+      await navigator.share({ files: [ficheiro] })
+      return 'Confirma que ficou onde escolheste.'
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return null
+    }
+  }
   const url = URL.createObjectURL(new Blob([bytes], { type: tipo }))
   const a = document.createElement('a')
   a.href = url
@@ -16,6 +27,7 @@ function descarregar(bytes: Uint8Array<ArrayBuffer>, nome: string, tipo: string)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return eIOS() ? 'Confirma que está na app Ficheiros, em Descargas.' : 'Confirma que está na pasta Transferências.'
 }
 
 export function AvisoCopia({ dados }: { dados: Dados }) {
@@ -66,11 +78,12 @@ function Guardar({ dados }: { dados: Dados }) {
     if (proteger && palavra !== repetida) throw new Error('As duas palavras-passe não são iguais.')
     const copia = await criarCopia()
     const nome = `financas-${hojeISO()}.financas`
-    descarregar(await escreverCopia(copia, proteger ? palavra : ''), nome, 'application/octet-stream')
+    const onde = await entregar(await escreverCopia(copia, proteger ? palavra : ''), nome, 'application/octet-stream')
+    if (onde === null) return ''
     await registarCopia(copia.criadaEm)
     setPalavra('')
     setRepetida('')
-    return `✓ Cópia criada: ${nome}. Confirma que está na pasta Transferências e guarda-a também noutro sítio.`
+    return `✓ Cópia criada: ${nome}. ${onde} Guarda-a também noutro sítio.`
   })
   return (
     <section className="cartao">
@@ -174,8 +187,8 @@ function Excel({ dados }: { dados: Dados }) {
   const { ocupado, erro, feito, correr } = useTarefa()
   const exportar = () => correr(async () => {
     const nome = `financas-${hojeISO()}.xlsx`
-    descarregar(criarXlsx(folhasParaExportar(dados)), nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    return `✓ Criado: ${nome}, na pasta Transferências.`
+    const onde = await entregar(criarXlsx(folhasParaExportar(dados)), nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    return onde === null ? '' : `✓ Criado: ${nome}. ${onde}`
   })
   return (
     <section className="cartao">

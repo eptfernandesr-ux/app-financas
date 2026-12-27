@@ -22,10 +22,14 @@ body {
   line-height: 1.45;
 }
 main { max-width: 1120px; margin: 0 auto; padding: 20px 16px calc(var(--nav) + 24px); }
+/* Telemóvel deitado: o recorte da câmara não tapa nada. */
+.app { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 h1 { font-size: 1.5rem; margin: 0 0 12px; overflow-wrap: anywhere; }
 h2 { font-size: 1.05rem; margin: 0 0 10px; }
 h3 { font-size: 1rem; margin: 0 0 8px; }
 h2 span, h3 span { font-weight: 400; color: var(--suave); }
+ol { margin: 0 0 14px; padding-left: 22px; }
+ol li { padding: 3px 0; }
 p { margin: 0 0 14px; color: var(--suave); }
 p strong { color: var(--texto); }
 a { color: var(--destaque); }

@@ -3,6 +3,7 @@ import { useDados, type Dados } from '../armazenamento/useDados.ts'
 import type { Escolha } from '../calculo/analise.ts'
 import { escolhaInicial, montarPainel } from '../calculo/painel.ts'
 import { Categorias } from './Categorias.tsx'
+import { AvisoVersaoNova } from './Instalar.tsx'
 import { Mais } from './Mais.tsx'
 import { Movimentos } from './Movimentos.tsx'
 import { NovoCiclo } from './NovoCiclo.tsx'
@@ -46,6 +47,7 @@ export function App() {
   return (
     <div className="app">
       <main>
+        <AvisoVersaoNova />
         {dados !== undefined && !('erro' in dados) && <NovoCiclo dados={dados} />}
         {dados === undefined ? <p role="status">A abrir…</p>
           : 'erro' in dados ? <p className="aviso" role="alert">Não consegui abrir os dados neste browser. {dados.erro}</p>
