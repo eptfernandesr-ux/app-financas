@@ -1,0 +1,27 @@
+# Dados pessoais: nunca entram no repositório
+[Dd]ados/
+PROMPT*.md
+LEIA-ME*
+*.xlsx
+*.xls
+*.xlsm
+*.pdf
+*.csv
+*.ofx
+*.qif
+*.financas
+copia-*.json
+capturas/
+
+# Ferramentas
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.env*
+.claude/
+.vscode/
+.DS_Store
+desktop.ini
+Thumbs.db

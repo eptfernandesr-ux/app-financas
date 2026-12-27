@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light dark;
+  --fundo: light-dark(#f4f1ec, #10161d);
+  --cartao: light-dark(#ffffff, #1a232d);
+  --texto: light-dark(#1d2433, #eef1f4);
+  --destaque: light-dark(#0f5c5c, #5fc4b8);
+  --suave: color-mix(in srgb, var(--texto) 70%, var(--cartao));
+  --linha: color-mix(in srgb, var(--texto) 14%, transparent);
+  --necessidades: #2f6fb3;
+  --despesas: #d9732b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+main { max-width: 960px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.05rem; margin: 0 0 10px; }
+p { margin: 0 0 16px; color: var(--suave); }
+
+.cartoes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.cartao { background: var(--cartao); border-radius: 14px; padding: 16px; }
+.cartao h2 span { font-weight: 400; color: var(--suave); }
+
+dl { margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--linha); }
+dt { border-left: 4px solid transparent; padding-left: 8px; }
+dt.necessidades { border-color: var(--necessidades); }
+dt.despesas { border-color: var(--despesas); }
+dt.sobra { border-color: var(--destaque); }
+dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
