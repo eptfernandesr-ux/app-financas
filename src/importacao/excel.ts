@@ -23,11 +23,15 @@ export interface SaldoCiclo {
   ciclo: string
   inicial: Centimos
   final: Centimos
+  /** O saldo final é deste dia, se o ciclo ainda estiver em curso. */
+  ate?: DataISO
 }
 export interface SaldoPoupanca {
   conta: string
   data: DataISO | null
   saldo: Centimos
+  /** Extrato de onde veio; sem isto veio do Excel. */
+  importacaoId?: string
 }
 export interface PlanoInvestimento {
   categoria: string

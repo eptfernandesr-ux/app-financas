@@ -3,7 +3,7 @@ import type { Escolha } from '../calculo/analise.ts'
 import { emCurso } from '../calculo/ciclos.ts'
 import { formatarPercentagem, formatarValor } from '../calculo/dinheiro.ts'
 import type { Painel } from '../calculo/painel.ts'
-import type { Centimos, Tipo } from '../calculo/tipos.ts'
+import { TIPOS, type Categoria, type Centimos, type Tipo } from '../calculo/tipos.ts'
 
 export interface PropsConsulta {
   dados: Dados
@@ -28,6 +28,14 @@ export function textoVariacao(atual: Centimos, anterior: Centimos): string {
   const d = atual - anterior
   if (d === 0) return 'igual'
   return anterior > 0 ? `${comSinal(d)} (${d > 0 ? '+' : ''}${formatarPercentagem(d / anterior)})` : comSinal(d)
+}
+
+export function OpcoesCategoria({ categorias }: { categorias: readonly Categoria[] }) {
+  return TIPOS.map((t) => (
+    <optgroup key={t} label={t}>
+      {categorias.filter((c) => c.tipo === t).map((c) => <option key={c.nome}>{c.nome}</option>)}
+    </optgroup>
+  ))
 }
 
 export function Barra({ valor, maximo, bloco }: { valor: number; maximo: number; bloco: string }) {

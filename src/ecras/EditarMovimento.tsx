@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { editarMovimento, type Movimento } from '../armazenamento/bd.ts'
+import { apagarMovimento, editarMovimento, podeApagar, type Movimento } from '../armazenamento/bd.ts'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { TIPOS, type Tipo } from '../calculo/tipos.ts'
-import { normalizar, textoParaRegra } from '../importacao/regras.ts'
-import { comSinal, dataCurta } from './comum.tsx'
+import { chaveParaRegra } from '../importacao/regras.ts'
+import { comSinal, dataCurta, OpcoesCategoria } from './comum.tsx'
 
 export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Movimento; dados: Dados; fechar: () => void }) {
   const janela = useRef<HTMLDialogElement>(null)
@@ -11,10 +11,11 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
   const [tipo, setTipo] = useState<Tipo | ''>(m.tipoManual ?? '')
   const [nota, setNota] = useState(m.nota)
   const [aPerguntar, setAPerguntar] = useState(false)
+  const [aApagar, setAApagar] = useState(false)
   const [erro, setErro] = useState('')
   useEffect(() => janela.current?.showModal(), [])
 
-  const textoRegra = textoParaRegra(m)
+  const chave = chaveParaRegra(m)
   const tipoDaCategoria = dados.categorias.find((c) => c.nome === categoria)?.tipo
   const mudouCategoria = categoria !== '' && categoria !== m.categoria
 
@@ -23,8 +24,8 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
       await editarMovimento(
         m.id,
         { categoria: categoria || null, tipoManual: tipo || null, nota },
-        futuros && textoRegra !== null
-          ? { id: normalizar(textoRegra), texto: textoRegra, categoria, sentido: m.valor < 0 ? 'saida' : 'entrada', valorMin: null, valorMax: null }
+        futuros && chave !== null
+          ? { ...chave, categoria, sentido: m.valor < 0 ? 'saida' : 'entrada', valorMin: null, valorMax: null }
           : null,
       )
       fechar()
@@ -32,6 +33,8 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
       setErro(e instanceof Error ? e.message : 'Não consegui guardar.')
     }
   }
+
+  const apagar = () => apagarMovimento(m.id).then(fechar, (e: unknown) => setErro(e instanceof Error ? e.message : 'Não consegui apagar.'))
 
   return (
     <dialog ref={janela} aria-labelledby="titulo-editar" onClose={fechar}>
@@ -45,11 +48,11 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
           <p>Mudar a categoria para <strong>{categoria}</strong> em quais?</p>
           <div className="acoes coluna">
             <button type="button" className="botao" onClick={() => guardar(false)}>Só este</button>
-            {textoRegra !== null ? (
+            {chave !== null ? (
               <>
                 <button type="button" className="botao" onClick={() => guardar(true)}>Este e os futuros iguais</button>
                 <p className="legenda">
-                  Futuros iguais são {m.valor < 0 ? 'os pagamentos' : 'as entradas'} com "{textoRegra}" na descrição. Os que já estão na app não mudam.
+                  Futuros iguais são {m.valor < 0 ? 'os pagamentos' : 'as entradas'} com "{chave.texto}" na descrição. Os que já estão na app não mudam.
                 </p>
               </>
             ) : (
@@ -65,11 +68,7 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
               <span>Categoria</span>
               <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
                 <option value="">Por classificar</option>
-                {TIPOS.map((t) => (
-                  <optgroup key={t} label={t}>
-                    {dados.categorias.filter((c) => c.tipo === t).map((c) => <option key={c.nome}>{c.nome}</option>)}
-                  </optgroup>
-                ))}
+                <OpcoesCategoria categorias={dados.categorias} />
               </select>
             </label>
             <label className="largo">
@@ -87,7 +86,17 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
           <div className="acoes">
             <button type="submit" className="botao">Guardar</button>
             <button type="button" className="botao secundario" onClick={fechar}>Cancelar</button>
+            {podeApagar(m) && !aApagar && <button type="button" className="botao secundario" onClick={() => setAApagar(true)}>Apagar</button>}
           </div>
+          {aApagar && (
+            <div className="aviso">
+              <p>Apagar este movimento? Não dá para recuperar.</p>
+              <div className="acoes">
+                <button type="button" className="botao perigo" onClick={apagar}>Apagar</button>
+                <button type="button" className="botao secundario" onClick={() => setAApagar(false)}>Manter</button>
+              </div>
+            </div>
+          )}
         </form>
       )}
     </dialog>

@@ -8,7 +8,7 @@ import { contasDaCasa, escolhaInicial, mediaCategoria, montarPainel, type DadosP
 import { mapaDeTipos, totaisPorCategoria } from '../src/calculo/totais.ts'
 import { METAS_INICIAIS, type MovimentoCalculo } from '../src/calculo/tipos.ts'
 import { lerGestor } from '../src/importacao/excel.ts'
-import { textoParaRegra, type Regra } from '../src/importacao/regras.ts'
+import { chaveParaRegra, type Regra } from '../src/importacao/regras.ts'
 import { criarXlsx, folhasExemplo } from './excelInventado.ts'
 
 const mov = (data: string, categoria: string | null, valor: number): MovimentoCalculo => ({ data, conta: 'A', categoria, valor })
@@ -143,7 +143,7 @@ describe('edição', () => {
     expect((await base.regras.toArray()).map((r) => r.id)).toEqual(['loja verde'])
   })
   it('não oferece regra para descrições vagas', () => {
-    const t = (descricao: string) => textoParaRegra({ descricao, descricaoOriginal: null, conta: 'Banco Azul' })
+    const t = (descricao: string) => chaveParaRegra({ descricao, descricaoOriginal: null, conta: 'Banco Azul' })?.texto ?? null
     expect(t('Loja Verde (compras)')).toBe('Loja Verde')
     expect(t('MB WAY +351000000001')).toBe('+351000000001')
     for (const vago of ['Payment (exemplo)', 'Transferência para alguém', 'Azul – comissão']) expect(t(vago)).toBeNull()

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { formatarValor } from '../calculo/dinheiro.ts'
 import { filtrar } from '../calculo/filtros.ts'
+import { Acrescentar } from './Acrescentar.tsx'
 import { ListaMovimentos } from './ListaMovimentos.tsx'
 
 const POR_CLASSIFICAR = '\u0000'
@@ -24,9 +25,15 @@ export function Movimentos({ dados, soPorClassificar }: { dados: Dados; soPorCla
   const porClassificar = dados.movimentos.filter((m) => m.categoria === null).length
   const limpar = () => { setTexto(''); setCiclo(''); setConta(''); setCategoria('') }
 
+  const [aAcrescentar, setAAcrescentar] = useState(false)
+
   return (
     <>
-      <h1>Movimentos</h1>
+      <div className="titulo">
+        <h1>Movimentos</h1>
+        <button type="button" className="botao" onClick={() => setAAcrescentar(true)}>Acrescentar</button>
+      </div>
+      {aAcrescentar && <Acrescentar dados={dados} contas={contas} fechar={() => setAAcrescentar(false)} />}
       <div className="campos">
         <label className="largo">
           <span>Procurar</span>

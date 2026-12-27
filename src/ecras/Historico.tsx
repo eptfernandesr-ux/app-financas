@@ -2,10 +2,20 @@ import { useMemo, useState } from 'react'
 import { apagarTudo, gravarHistorico } from '../armazenamento/bd.ts'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { lerGestor, type ConteudoExcel } from '../importacao/excel.ts'
+import { saldosDeControlo } from '../importacao/plano.ts'
 import { verificar } from '../importacao/verificacao.ts'
 import { dataCurta } from './comum.tsx'
+import { Extratos } from './Extratos.tsx'
 import { Regras } from './Regras.tsx'
 import { VerificacaoTotais } from './VerificacaoTotais.tsx'
+
+/** Saldos do Excel, completados com os dos extratos importados depois. */
+function controlo(dados: Dados) {
+  const excel = dados.importacoes.find((i) => i.origem === 'excel')?.id
+  const ultimo = new Map<string, string>()
+  for (const m of dados.movimentos) if (m.importacaoId === excel && m.data > (ultimo.get(m.conta) ?? '')) ultimo.set(m.conta, m.data)
+  return saldosDeControlo(dados.ciclos, dados.saldos, dados.controlos, dados.importacoes, ultimo)
+}
 
 export function Historico({ dados }: { dados: Dados }) {
   const [previa, setPrevia] = useState<{ nome: string; conteudo: ConteudoExcel } | null>(null)
@@ -13,8 +23,9 @@ export function Historico({ dados }: { dados: Dados }) {
   const [erro, setErro] = useState('')
   const [aApagar, setAApagar] = useState(false)
   const vazio = dados.movimentos.length === 0
+  const importacao = dados.importacoes.find((i) => i.origem === 'excel')
   const verificacao = useMemo(
-    () => (vazio ? previa && verificar(previa.conteudo) : verificar({ ...dados, totaisExcel: null })),
+    () => (vazio ? previa && verificar(previa.conteudo) : verificar({ ...dados, saldos: controlo(dados), totaisExcel: null })),
     [vazio, previa, dados],
   )
 
@@ -96,11 +107,12 @@ export function Historico({ dados }: { dados: Dados }) {
 
       {!vazio && (
         <>
+          <Extratos dados={dados} />
           <Regras dados={dados} />
           <section className="cartao">
-            <h2>Histórico importado</h2>
-            {dados.importacao && (
-              <p>{dados.importacao.ficheiro}, importado a {new Date(dados.importacao.feitaEm).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}</p>
+            <h2>Dados na app</h2>
+            {importacao && (
+              <p>{importacao.ficheiro}, importado a {new Date(importacao.feitaEm).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}</p>
             )}
             <Contagens {...dados} />
             <div className="acoes">

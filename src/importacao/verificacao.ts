@@ -83,7 +83,7 @@ export function verificar(d: DadosAVerificar): Verificacao {
         .filter((c) => c.movimentos > 0),
       saldos: d.saldos
         .filter((s) => s.ciclo === ciclo.etiqueta)
-        .map((s) => ({ conta: s.conta, diferenca: diferencaReconciliacao(s.inicial, movimentos.filter((m) => m.conta === s.conta), s.final) })),
+        .map((s) => ({ conta: s.conta, diferenca: diferencaReconciliacao(s.inicial, movimentos.filter((m) => m.conta === s.conta && (!s.ate || m.data <= s.ate)), s.final) })),
       diferencas: excel ? diferencas : null,
       comparados,
     }

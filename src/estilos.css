@@ -87,7 +87,7 @@ dd { margin: 0; white-space: nowrap; font-weight: 600; }
 .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .campos .largo { grid-column: 1 / -1; }
 .campos label > span { display: block; font-size: 0.82rem; color: var(--suave); margin-bottom: 2px; }
-input[type='search'], select, textarea {
+input[type='search'], input[type='text'], input[type='date'], select, textarea {
   width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--cinza); border-radius: 10px;
   background: var(--cartao); color: var(--texto); font: inherit;
 }
@@ -97,6 +97,11 @@ input[type='search'], select, textarea {
   background: transparent; color: var(--texto); font: inherit; cursor: pointer;
 }
 .filtros button[aria-pressed='true'] { background: var(--destaque); border-color: var(--destaque); color: var(--cartao); font-weight: 600; }
+.titulo { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+.titulo h1 { margin: 0; }
+.cartao > h3 { margin-top: 16px; }
+.regras li > .filtros { margin: 8px 0 0; }
+.regras li > .botao { margin-top: 8px; }
 .contagem { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; }
 
 /* Avisos */

@@ -5,6 +5,7 @@ import { escolhaInicial, montarPainel } from '../calculo/painel.ts'
 import { Categorias } from './Categorias.tsx'
 import { Historico } from './Historico.tsx'
 import { Movimentos } from './Movimentos.tsx'
+import { NovoCiclo } from './NovoCiclo.tsx'
 import { EcraPainel } from './Painel.tsx'
 
 const SEPARADORES: [string, string, ReactNode][] = [
@@ -44,6 +45,7 @@ export function App() {
   return (
     <div className="app">
       <main>
+        {dados !== undefined && !('erro' in dados) && <NovoCiclo dados={dados} />}
         {dados === undefined ? <p role="status">A abrir…</p>
           : 'erro' in dados ? <p className="aviso" role="alert">Não consegui abrir os dados neste browser. {dados.erro}</p>
             : separador === 'mais' ? <Historico dados={dados} />
