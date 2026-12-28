@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { apagarMovimento, editarMovimento, podeApagar, type Movimento } from '../armazenamento/bd.ts'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { TIPOS, type Tipo } from '../calculo/tipos.ts'
 import { chaveParaRegra } from '../importacao/regras.ts'
 import { comSinal, dataCurta, OpcoesCategoria } from './comum.tsx'
+import { focarAoAparecer, useJanela } from './foco.ts'
 
 export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Movimento; dados: Dados; fechar: () => void }) {
-  const janela = useRef<HTMLDialogElement>(null)
+  const janela = useJanela()
   const [categoria, setCategoria] = useState(m.categoria ?? '')
   const [tipo, setTipo] = useState<Tipo | ''>(m.tipoManual ?? '')
   const [nota, setNota] = useState(m.nota)
   const [aPerguntar, setAPerguntar] = useState(false)
   const [aApagar, setAApagar] = useState(false)
   const [erro, setErro] = useState('')
-  useEffect(() => janela.current?.showModal(), [])
 
   const chave = chaveParaRegra(m)
   const tipoDaCategoria = dados.categorias.find((c) => c.nome === categoria)?.tipo
@@ -45,7 +45,7 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
 
       {aPerguntar ? (
         <>
-          <p>Mudar a categoria para <strong>{categoria}</strong> em quais?</p>
+          <p ref={focarAoAparecer}>Mudar a categoria para <strong>{categoria}</strong> em quais?</p>
           <div className="acoes coluna">
             <button type="button" className="botao" onClick={() => guardar(false)}>Só este</button>
             {chave !== null ? (
@@ -89,7 +89,7 @@ export function EditarMovimento({ movimento: m, dados, fechar }: { movimento: Mo
             {podeApagar(m) && !aApagar && <button type="button" className="botao secundario" onClick={() => setAApagar(true)}>Apagar</button>}
           </div>
           {aApagar && (
-            <div className="aviso">
+            <div className="aviso" ref={focarAoAparecer}>
               <p>Apagar este movimento? Não dá para recuperar.</p>
               <div className="acoes">
                 <button type="button" className="botao perigo" onClick={apagar}>Apagar</button>

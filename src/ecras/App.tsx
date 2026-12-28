@@ -3,6 +3,7 @@ import { useDados, type Dados } from '../armazenamento/useDados.ts'
 import type { Escolha } from '../calculo/analise.ts'
 import { escolhaInicial, montarPainel } from '../calculo/painel.ts'
 import { Categorias } from './Categorias.tsx'
+import { useAnunciarEcra, useFocoGuardado } from './foco.ts'
 import { AvisoVersaoNova } from './Instalar.tsx'
 import { Mais } from './Mais.tsx'
 import { Movimentos } from './Movimentos.tsx'
@@ -43,6 +44,8 @@ export function App() {
   const separador = vazia ? 'mais' : SEPARADORES.some(([id]) => id === rota[0]) ? rota[0]! : 'painel'
   // Com chavetas: nos browsers recentes `scrollTo` devolve uma promessa, que o React não aceita aqui.
   useEffect(() => { scrollTo(0, 0) }, [rota])
+  useAnunciarEcra(dados === undefined ? null : `${vazia}/${separador}/${rota.slice(1).join('/')}`)
+  useFocoGuardado()
 
   return (
     <div className="app">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { formatarValor } from '../calculo/dinheiro.ts'
 import { filtrar } from '../calculo/filtros.ts'
@@ -23,7 +23,9 @@ export function Movimentos({ dados, soPorClassificar }: { dados: Dados; soPorCla
     [dados, texto, ciclo, conta, categoria],
   )
   const porClassificar = dados.movimentos.filter((m) => m.categoria === null).length
-  const limpar = () => { setTexto(''); setCiclo(''); setConta(''); setCategoria('') }
+  const contagem = useRef<HTMLParagraphElement>(null)
+  // O botão desaparece ao limpar: o foco passa para a contagem, que diz o resultado.
+  const limpar = () => { setTexto(''); setCiclo(''); setConta(''); setCategoria(''); contagem.current?.focus() }
 
   const [aAcrescentar, setAAcrescentar] = useState(false)
 
@@ -62,7 +64,7 @@ export function Movimentos({ dados, soPorClassificar }: { dados: Dados; soPorCla
           </select>
         </label>
       </div>
-      <p className="legenda contagem" role="status">
+      <p ref={contagem} tabIndex={-1} className="legenda contagem" role="status">
         {lista.length === 1 ? '1 movimento' : `${lista.length} movimentos`} · entradas menos saídas: {formatarValor(lista.reduce((s, m) => s + m.valor, 0))}
         {(texto || ciclo || conta || categoria) && <button type="button" className="simples" onClick={limpar}>Limpar filtros</button>}
       </p>

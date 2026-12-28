@@ -8,6 +8,7 @@ import { dataValida, etiquetaDoCiclo } from '../calculo/datas.ts'
 import { lerPercentagem, lerValor, textoPercentagem, textoValor } from '../calculo/dinheiro.ts'
 import { TIPOS, type Categoria, type Metas, type Tipo } from '../calculo/tipos.ts'
 import { CampoTexto, dataCurta, hojeISO, JanelaFormulario, mensagemErro } from './comum.tsx'
+import { focarAoAparecer } from './foco.ts'
 
 // ---------- Metas ----------
 
@@ -79,7 +80,7 @@ export function Ciclos({ dados }: { dados: Dados }) {
               )}
             </div>
             {aAnular === c.etiqueta && (
-              <div className="aviso">
+              <div className="aviso" ref={focarAoAparecer}>
                 <p>Os dias de {c.etiqueta} voltam ao ciclo anterior. Os movimentos não se perdem, mas a nota de {c.etiqueta} sim.</p>
                 <div className="acoes">
                   <button type="button" className="botao perigo" onClick={() => anularCiclo(c.etiqueta).then(() => { setAAnular(''); setErro('') }, (e: unknown) => setErro(mensagemErro(e)))}>Anular</button>

@@ -6,6 +6,7 @@ import { lerExtrato, type Extrato } from '../importacao/extratos.ts'
 import { planear, type Decisao, type Plano, type Reconciliacao } from '../importacao/plano.ts'
 import { lerTexto } from '../importacao/textos.ts'
 import { comSinal, dataCurta } from './comum.tsx'
+import { focarAoAparecer } from './foco.ts'
 
 export function Extratos({ dados }: { dados: Dados }) {
   const [extratos, setExtratos] = useState<Extrato[]>([])
@@ -101,7 +102,7 @@ export function Extratos({ dados }: { dados: Dados }) {
                   {' · '}{contar(dados.movimentos.filter((m) => m.importacaoId === i.id).length, 'movimento', 'movimentos')}
                 </small>
                 {i.id === ultima?.id && (aDesfazer ? (
-                  <div className="aviso">
+                  <div className="aviso" ref={focarAoAparecer}>
                     <p>Tiro da app os movimentos que esta importação trouxe, com as correções que lhes fizeste. O resto fica como estava. Queres continuar?</p>
                     <div className="acoes">
                       <button type="button" className="botao perigo" disabled={ocupado !== ''} onClick={() => executar('A desfazer…', () => desfazerImportacao(i.id), '✓ Importação desfeita.')}>Desfazer</button>

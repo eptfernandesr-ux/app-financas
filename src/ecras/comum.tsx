@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Dados } from '../armazenamento/useDados.ts'
 import type { Escolha } from '../calculo/analise.ts'
 import { emCurso } from '../calculo/ciclos.ts'
 import { formatarPercentagem, formatarValor } from '../calculo/dinheiro.ts'
 import type { Painel } from '../calculo/painel.ts'
 import { TIPOS, type Categoria, type Centimos, type Tipo } from '../calculo/tipos.ts'
+import { useJanela } from './foco.ts'
 
 export interface PropsConsulta {
   dados: Dados
@@ -48,10 +49,9 @@ export function JanelaFormulario({ titulo, fechar, guardar, botao = 'Guardar', e
   extra?: ReactNode
   children: ReactNode
 }) {
-  const janela = useRef<HTMLDialogElement>(null)
+  const janela = useJanela()
   const id = useId()
   const [erro, setErro] = useState('')
-  useEffect(() => janela.current?.showModal(), [])
   const submeter = () => {
     const r = guardar()
     if (typeof r === 'string') setErro(r)

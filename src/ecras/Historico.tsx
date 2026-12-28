@@ -5,6 +5,7 @@ import { lerGestor, type ConteudoExcel } from '../importacao/excel.ts'
 import { saldosDeControlo } from '../importacao/plano.ts'
 import { verificar } from '../importacao/verificacao.ts'
 import { dataCurta } from './comum.tsx'
+import { focarAoAparecer } from './foco.ts'
 import { VerificacaoTotais } from './VerificacaoTotais.tsx'
 
 /** Saldos do Excel, completados com os dos extratos importados depois. */
@@ -112,7 +113,7 @@ export function Historico({ dados }: { dados: Dados }) {
             <Contagens {...dados} />
             <div className="acoes">
               {aApagar ? (
-                <div className="aviso">
+                <div className="aviso" ref={focarAoAparecer}>
                   <p>Isto apaga da app todos os movimentos, correções, notas, ciclos, regras, metas, saldos e planos. O teu Excel não é alterado. Faz primeiro uma cópia de segurança. Queres continuar?</p>
                   <div className="acoes">
                     <button className="botao perigo" disabled={ocupado !== ''} onClick={apagar}>Apagar tudo</button>

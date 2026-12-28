@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { acrescentarMovimentos } from '../armazenamento/bd.ts'
 import type { Dados } from '../armazenamento/useDados.ts'
 import { dataValida } from '../calculo/datas.ts'
@@ -7,6 +7,7 @@ import type { Centimos, DataISO } from '../calculo/tipos.ts'
 import { lerColado } from '../importacao/extratos.ts'
 import { classificar } from '../importacao/regras.ts'
 import { comSinal, dataCurta, hojeISO, OpcoesCategoria } from './comum.tsx'
+import { useJanela } from './foco.ts'
 
 interface Linha {
   data: DataISO
@@ -19,8 +20,7 @@ interface Linha {
 }
 
 export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: string[]; fechar: () => void }) {
-  const janela = useRef<HTMLDialogElement>(null)
-  useEffect(() => janela.current?.showModal(), [])
+  const janela = useJanela()
   const [colar, setColar] = useState(false)
   const [conta, setConta] = useState(contas.find((c) => /revolut/i.test(c)) ?? contas[0] ?? '')
   const [erro, setErro] = useState('')
