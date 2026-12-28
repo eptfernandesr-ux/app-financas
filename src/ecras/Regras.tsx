@@ -62,7 +62,7 @@ export function Regras({ dados }: { dados: Dados }) {
             {outras.map((r) => (
               <li key={r.id} className="com-botao">
                 <span><strong>{r.texto}</strong> → {r.categoria}</span>
-                <button type="button" className="botao secundario" onClick={() => void apagarRegra(r.id)}>Apagar</button>
+                <button type="button" className="botao secundario" aria-label={`Apagar a regra ${r.texto}`} onClick={() => void apagarRegra(r.id)}>Apagar</button>
               </li>
             ))}
           </ul>

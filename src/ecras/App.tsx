@@ -49,6 +49,15 @@ export function App() {
 
   return (
     <div className="app">
+      {/* Antes do conteúdo para o teclado lá chegar logo; no telemóvel, o CSS mostra-o em baixo. */}
+      <nav aria-label="Ecrãs">
+        {SEPARADORES.map(([id, nome, icone]) => (
+          <a key={id} href={`#/${id}`} aria-current={separador === id ? 'page' : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">{icone}</svg>
+            {nome}
+          </a>
+        ))}
+      </nav>
       <main>
         <AvisoVersaoNova />
         {dados !== undefined && !('erro' in dados) && <NovoCiclo dados={dados} />}
@@ -58,14 +67,6 @@ export function App() {
               : separador === 'poupanca' ? <Poupanca dados={dados} />
                 : <Consulta dados={dados} separador={separador} detalhe={rota[1]} />}
       </main>
-      <nav aria-label="Ecrãs">
-        {SEPARADORES.map(([id, nome, icone]) => (
-          <a key={id} href={`#/${id}`} aria-current={separador === id ? 'page' : undefined}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">{icone}</svg>
-            {nome}
-          </a>
-        ))}
-      </nav>
     </div>
   )
 }

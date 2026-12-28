@@ -161,7 +161,7 @@ function Previa({ plano: p, semRegras, decidir }: { plano: Plano; semRegras: boo
               <li key={d.id}>
                 <span className="linha"><strong>{lerTexto(d.linha.original).titulo}</strong><b>{comSinal(d.linha.valor)}</b></span>
                 <small>No extrato: {dataCurta(d.linha.data)}. Na app: {d.existente.descricao}, {dataCurta(d.existente.data)}.</small>
-                <div className="filtros" role="group" aria-label="É o mesmo movimento?">
+                <div className="filtros" role="group" aria-label={`É o mesmo movimento? ${lerTexto(d.linha.original).titulo}, ${comSinal(d.linha.valor)}`}>
                   <button type="button" aria-pressed={d.decisao === 'mesmo'} onClick={() => decidir(d.id, 'mesmo')}>É o mesmo</button>
                   <button type="button" aria-pressed={d.decisao === 'novo'} onClick={() => decidir(d.id, 'novo')}>É outro</button>
                 </div>

@@ -5,7 +5,7 @@ import type { Dados } from '../armazenamento/useDados.ts'
 import { folhasParaExportar } from '../calculo/exportar.ts'
 import { criarXlsx } from '../ficheiros/criarXlsx.ts'
 import { eIOS } from '../instalacao.ts'
-import { dataCurta, dataHora, hojeISO, mensagemErro } from './comum.tsx'
+import { dataCurta, dataHora, hojeISO, MensagemErro, mensagemErro, type Falha } from './comum.tsx'
 
 /** Entrega o ficheiro ao utilizador e diz onde ficou. `null` se a pessoa desistiu. */
 async function entregar(bytes: Uint8Array<ArrayBuffer>, nome: string, tipo: string): Promise<string | null> {
@@ -40,18 +40,27 @@ export function AvisoCopia({ dados }: { dados: Dados }) {
   )
 }
 
+/** `campo` é o `name` do campo a assinalar. */
+class ErroDeCampo extends Error {
+  campo: string
+  constructor(campo: string, texto: string) {
+    super(texto)
+    this.campo = campo
+  }
+}
+
 function useTarefa() {
   const [ocupado, setOcupado] = useState(false)
-  const [erro, setErro] = useState('')
+  const [erro, setErro] = useState<Falha | null>(null)
   const [feito, setFeito] = useState('')
   async function correr(tarefa: () => Promise<string>) {
-    setErro('')
+    setErro(null)
     setFeito('')
     setOcupado(true)
     try {
       setFeito(await tarefa())
     } catch (e) {
-      setErro(mensagemErro(e))
+      setErro({ texto: mensagemErro(e), campo: e instanceof ErroDeCampo ? e.campo : undefined })
     }
     setOcupado(false)
   }
@@ -74,8 +83,8 @@ function Guardar({ dados }: { dados: Dados }) {
   const [repetida, setRepetida] = useState('')
   const { ocupado, erro, feito, correr } = useTarefa()
   const guardar = () => correr(async () => {
-    if (proteger && palavra.length < 8) throw new Error('A palavra-passe precisa de pelo menos 8 caracteres.')
-    if (proteger && palavra !== repetida) throw new Error('As duas palavras-passe não são iguais.')
+    if (proteger && palavra.length < 8) throw new ErroDeCampo('palavra', 'A palavra-passe precisa de pelo menos 8 caracteres.')
+    if (proteger && palavra !== repetida) throw new ErroDeCampo('repetida', 'As duas palavras-passe não são iguais.')
     const copia = await criarCopia()
     const nome = `financas-${hojeISO()}.financas`
     const onde = await entregar(await escreverCopia(copia, proteger ? palavra : ''), nome, 'application/octet-stream')
@@ -94,13 +103,13 @@ function Guardar({ dados }: { dados: Dados }) {
         {proteger ? (
           <>
             <div className="campos">
-              <label><span>Palavra-passe</span><input type="password" autoComplete="new-password" value={palavra} onChange={(e) => setPalavra(e.target.value)} /></label>
-              <label><span>Repetir</span><input type="password" autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} /></label>
+              <label><span>Palavra-passe</span><input type="password" name="palavra" autoComplete="new-password" value={palavra} onChange={(e) => setPalavra(e.target.value)} /></label>
+              <label><span>Repetir</span><input type="password" name="repetida" autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} /></label>
             </div>
             <p className="aviso">Guarda bem a palavra-passe. Sem ela, ninguém consegue recuperar esta cópia.</p>
           </>
         ) : <p className="aviso">Sem palavra-passe, quem tiver o ficheiro pode ver todos os teus movimentos.</p>}
-        {erro && <p className="aviso" role="alert">{erro}</p>}
+        <MensagemErro falha={erro} />
         <div className="acoes"><button type="submit" className="botao" disabled={ocupado}>{ocupado ? 'A criar…' : 'Criar cópia'}</button></div>
         <p role="status" className={feito ? 'certo seguinte' : 'vazio'}>{feito}</p>
       </form>
@@ -125,7 +134,7 @@ export function Restaurar({ dados }: { dados: Dados }) {
     setFicheiro({ nome: f.name, bytes })
     return ''
   })
-  const abrir = () => correr(async () => { setCopia(await lerCopia(ficheiro!.bytes, palavra)); setPalavra(''); return '' })
+  const abrir = () => correr(async () => { setCopia(await lerCopia(ficheiro!.bytes, palavra).catch((e: unknown) => { throw new ErroDeCampo('palavraDaCopia', mensagemErro(e)) })); setPalavra(''); return '' })
   const restaurar = () => correr(async () => {
     await restaurarCopia(copia!)
     await navigator.storage?.persist?.().catch(() => false)
@@ -140,7 +149,7 @@ export function Restaurar({ dados }: { dados: Dados }) {
     <section className="cartao">
       <h2>Restaurar uma cópia</h2>
       {!ficheiro && <p>Escolhe um ficheiro .financas. {vazia ? 'Nada é gravado antes de confirmares.' : 'Restaurar substitui tudo o que está na app, mas só depois de confirmares.'}</p>}
-      {erro && <p className="aviso" role="alert">{erro}</p>}
+      <MensagemErro falha={erro} />
       <p role="status" className={feito ? 'certo' : 'vazio'}>{feito}</p>
       {!ficheiro && (
         <label className="botao secundario">
@@ -151,7 +160,7 @@ export function Restaurar({ dados }: { dados: Dados }) {
       {ficheiro && !copia && (
         <form onSubmit={(e) => { e.preventDefault(); void abrir() }}>
           <p>{ficheiro.nome} está protegido.</p>
-          <div className="campos"><label className="largo"><span>Palavra-passe da cópia</span><input type="password" autoComplete="off" value={palavra} onChange={(e) => setPalavra(e.target.value)} /></label></div>
+          <div className="campos"><label className="largo"><span>Palavra-passe da cópia</span><input type="password" name="palavraDaCopia" autoComplete="off" value={palavra} onChange={(e) => setPalavra(e.target.value)} /></label></div>
           <div className="acoes">
             <button type="submit" className="botao" disabled={ocupado || !palavra}>{ocupado ? 'A abrir…' : 'Abrir'}</button>
             <button type="button" className="botao secundario" onClick={fechar}>Cancelar</button>
@@ -194,7 +203,7 @@ function Excel({ dados }: { dados: Dados }) {
     <section className="cartao">
       <h2>Exportar para Excel</h2>
       <p>Um ficheiro com duas folhas: todos os movimentos e o resumo por ciclo. É para consultares fora da app; não serve para restaurar. Não tem palavra-passe.</p>
-      {erro && <p className="aviso" role="alert">{erro}</p>}
+      <MensagemErro falha={erro} />
       <div className="acoes"><button type="button" className="botao secundario" disabled={ocupado} onClick={() => void exportar()}>Exportar</button></div>
       <p role="status" className={feito ? 'certo seguinte' : 'vazio'}>{feito}</p>
     </section>

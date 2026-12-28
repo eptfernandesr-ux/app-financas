@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Dados } from '../armazenamento/useDados.ts'
 import type { Escolha } from '../calculo/analise.ts'
 import { emCurso } from '../calculo/ciclos.ts'
@@ -40,29 +40,54 @@ export function hojeISO(): string {
 export const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
 export const mensagemErro = (e: unknown) => (e instanceof Error ? e.message : 'Aconteceu um erro inesperado.')
 
-/** Janela com um formulário. `guardar` devolve um texto se faltar alguma coisa; se correr bem, a janela fecha. */
+/** O que correu mal e, se for culpa de um campo, o `name` dele. */
+export interface Falha {
+  texto: string
+  campo?: string
+}
+
+/** Mostra a falha, assinala o campo e leva o foco até ele. Cada tentativa deve trazer um objeto novo. */
+export function MensagemErro({ falha }: { falha: Falha | null }) {
+  const mensagem = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  useEffect(() => {
+    if (!falha?.campo) return
+    const campo = mensagem.current?.closest('form, dialog, section')?.querySelector<HTMLElement>(`[name="${falha.campo}"]`)
+    if (!campo) return
+    campo.setAttribute('aria-invalid', 'true')
+    campo.setAttribute('aria-describedby', id)
+    campo.focus()
+    return () => {
+      campo.removeAttribute('aria-invalid')
+      campo.removeAttribute('aria-describedby')
+    }
+  }, [falha, id])
+  return falha && <p ref={mensagem} id={id} className="aviso" role="alert">{falha.texto}</p>
+}
+
+/** Janela com um formulário. `guardar` devolve uma falha se faltar alguma coisa; se correr bem, a janela fecha. */
 export function JanelaFormulario({ titulo, fechar, guardar, botao = 'Guardar', extra, children }: {
   titulo: string
   fechar: () => void
-  guardar: () => string | Promise<void>
+  guardar: () => Falha | Promise<void>
   botao?: string
   extra?: ReactNode
   children: ReactNode
 }) {
   const janela = useJanela()
   const id = useId()
-  const [erro, setErro] = useState('')
+  const [erro, setErro] = useState<Falha | null>(null)
   const submeter = () => {
     const r = guardar()
-    if (typeof r === 'string') setErro(r)
-    else r.then(fechar, (e: unknown) => setErro(mensagemErro(e)))
+    if ('texto' in r) setErro(r)
+    else r.then(fechar, (e: unknown) => setErro({ texto: mensagemErro(e) }))
   }
   return (
     <dialog ref={janela} aria-labelledby={id} onClose={fechar}>
       <h2 id={id}>{titulo}</h2>
       <form onSubmit={(e) => { e.preventDefault(); submeter() }}>
         {children}
-        {erro && <p className="aviso" role="alert">{erro}</p>}
+        <MensagemErro falha={erro} />
         <div className="acoes">
           <button type="submit" className="botao">{botao}</button>
           <button type="button" className="botao secundario" onClick={fechar}>Cancelar</button>
@@ -73,8 +98,9 @@ export function JanelaFormulario({ titulo, fechar, guardar, botao = 'Guardar', e
   )
 }
 
-export function CampoTexto({ nome, valor, mudar, numero = false, largo = false, exemplo }: {
+export function CampoTexto({ nome, campo, valor, mudar, numero = false, largo = false, exemplo }: {
   nome: string
+  campo: string
   valor: string
   mudar: (v: string) => void
   numero?: boolean
@@ -84,7 +110,7 @@ export function CampoTexto({ nome, valor, mudar, numero = false, largo = false, 
   return (
     <label className={largo ? 'largo' : ''}>
       <span>{nome}</span>
-      <input type="text" inputMode={numero ? 'decimal' : 'text'} value={valor} placeholder={exemplo} onChange={(e) => mudar(e.target.value)} />
+      <input type="text" name={campo} inputMode={numero ? 'decimal' : 'text'} value={valor} placeholder={exemplo} onChange={(e) => mudar(e.target.value)} />
     </label>
   )
 }

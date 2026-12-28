@@ -14,7 +14,7 @@
 
 * { box-sizing: border-box; }
 /* Espaço para a barra de baixo não tapar o que recebe o foco, mesmo com letra grande. */
-html { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+main :is(a, button, input, select, textarea, summary):not(dialog *) { scroll-margin-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 body {
   margin: 0;
   background: var(--fundo);
@@ -45,7 +45,7 @@ main:focus-visible, h1:focus-visible { outline: none; }
 
 /* Barra de separadores: com letra grande, passa para mais de uma linha. */
 nav {
-  position: sticky; bottom: 0; z-index: 2;
+  order: 1; position: sticky; bottom: 0; z-index: 2;
   margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: flex; flex-wrap: wrap; background: var(--cartao); border-top: 1px solid var(--linha);
@@ -101,6 +101,7 @@ input[type='search'], input[type='text'], input[type='date'], input[type='passwo
   width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--cinza); border-radius: 10px;
   background: var(--cartao); color: var(--texto); font: inherit;
 }
+:is(input, select, textarea)[aria-invalid='true'] { border-color: light-dark(#a32626, #f08a8a); box-shadow: 0 0 0 1px light-dark(#a32626, #f08a8a); }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .filtros button {
   min-height: 44px; padding: 6px 14px; border: 1px solid var(--cinza); border-radius: 22px;
@@ -177,8 +178,9 @@ em.subiu { color: var(--suave); }
 .chave.necessidades { background: var(--necessidades); }
 .chave.despesas { background: var(--despesas); }
 .chave.sobra { background: var(--destaque); }
-.colunas { display: flex; margin-top: 10px; }
-.colunas button { flex: 1 1 0; min-width: 0; padding: 4px 2px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* A folga à volta deixa ver o contorno de foco, que a deslocação cortaria. */
+.colunas { display: flex; overflow-x: auto; margin: 5px -5px 0; padding: 5px; }
+.colunas button { flex: 1 0 0; min-width: 1.5rem; padding: 4px 2px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .colunas button[aria-pressed='true'] { background: var(--linha); }
 .par { display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--cinza); }
 .par > span { width: 42%; max-width: 22px; }

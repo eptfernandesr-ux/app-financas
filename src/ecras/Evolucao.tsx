@@ -5,6 +5,9 @@ import type { LinhaCiclo } from '../calculo/painel.ts'
 
 const ALTURA = 150
 
+/** Se as colunas não couberem, mostra primeiro as mais recentes. */
+const mostrarFim = (e: HTMLElement | null) => { if (e) e.scrollLeft = e.scrollWidth }
+
 /** Receitas ao lado das despesas (necessidades + despesas) e, por baixo, a sobra na mesma escala. */
 export function Evolucao({ linhas, atual }: { linhas: LinhaCiclo[]; atual: string | undefined }) {
   const [escolhida, setEscolhida] = useState<string | null>(null)
@@ -20,7 +23,7 @@ export function Evolucao({ linhas, atual }: { linhas: LinhaCiclo[]; atual: strin
   return (
     <section className="cartao evolucao">
       <h2>Evolução por ciclo</h2>
-      <div className="leitura" aria-live="polite">
+      <div className="leitura">
         <b>{sel.ciclo.etiqueta}{emCurso(sel.ciclo) && ' (em curso)'}</b>
         <dl>
           {valores(sel).map(([nome, v]) => (
@@ -28,7 +31,7 @@ export function Evolucao({ linhas, atual }: { linhas: LinhaCiclo[]; atual: strin
           ))}
         </dl>
       </div>
-      <div className="colunas">
+      <div className="colunas" ref={mostrarFim}>
         {linhas.map((l) => {
           const r = l.resumo
           return (

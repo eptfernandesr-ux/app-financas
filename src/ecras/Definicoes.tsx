@@ -7,7 +7,7 @@ import { emCurso } from '../calculo/ciclos.ts'
 import { dataValida, etiquetaDoCiclo } from '../calculo/datas.ts'
 import { lerPercentagem, lerValor, textoPercentagem, textoValor } from '../calculo/dinheiro.ts'
 import { TIPOS, type Categoria, type Metas, type Tipo } from '../calculo/tipos.ts'
-import { CampoTexto, dataCurta, hojeISO, JanelaFormulario, mensagemErro } from './comum.tsx'
+import { CampoTexto, dataCurta, hojeISO, JanelaFormulario, MensagemErro, mensagemErro, type Falha } from './comum.tsx'
 import { focarAoAparecer } from './foco.ts'
 
 // ---------- Metas ----------
@@ -25,7 +25,7 @@ const paraTexto = (m: Metas) => Object.fromEntries(CAMPOS.map(({ chave, modo }) 
 
 export function EditarMetas({ dados }: { dados: Dados }) {
   const [textos, setTextos] = useState(() => paraTexto(dados.metas))
-  const [estado, setEstado] = useState<{ erro?: string; certo?: boolean }>({})
+  const [estado, setEstado] = useState<{ erro?: Falha; certo?: boolean }>({})
   function guardar() {
     const novas = { ...dados.metas }
     const atuais = paraTexto(dados.metas)
@@ -34,11 +34,11 @@ export function EditarMetas({ dados }: { dados: Dados }) {
       const p = modo === 'euros' ? lerValor(textos[chave]) : lerPercentagem(textos[chave])
       const v = p !== null && modo === 'numero' ? Math.round(p * 10000) / 100 : p
       if (v === null || v < 0 || (modo === 'percentagem' && v > 1 && chave !== 'alertaPercentagem') || (modo === 'numero' && v === 0)) {
-        return setEstado({ erro: `Confirma o valor de "${nome}".` })
+        return setEstado({ erro: { campo: chave, texto: `Confirma o valor de "${nome}".` } })
       }
       novas[chave] = v
     }
-    guardarMetas(novas).then(() => { setTextos(paraTexto(novas)); setEstado({ certo: true }) }, (e: unknown) => setEstado({ erro: mensagemErro(e) }))
+    guardarMetas(novas).then(() => { setTextos(paraTexto(novas)); setEstado({ certo: true }) }, (e: unknown) => setEstado({ erro: { texto: mensagemErro(e) } }))
   }
   return (
     <section className="cartao">
@@ -46,10 +46,10 @@ export function EditarMetas({ dados }: { dados: Dados }) {
         <p>As percentagens de necessidades, despesas e sobra são sobre as receitas. O alerta só aparece se a categoria subir os dois valores.</p>
         <div className="campos metas">
           {CAMPOS.map(({ chave, nome }) => (
-            <CampoTexto key={chave} nome={nome} valor={textos[chave]} mudar={(v) => { setTextos({ ...textos, [chave]: v }); setEstado({}) }} numero />
+            <CampoTexto key={chave} campo={chave} nome={nome} valor={textos[chave]} mudar={(v) => { setTextos({ ...textos, [chave]: v }); setEstado({}) }} numero />
           ))}
         </div>
-        {estado.erro && <p className="aviso" role="alert">{estado.erro}</p>}
+        <MensagemErro falha={estado.erro ?? null} />
         <div className="acoes"><button type="submit" className="botao">Guardar metas</button><span role="status">{estado.certo && '✓ Guardado'}</span></div>
       </form>
     </section>
@@ -74,7 +74,7 @@ export function Ciclos({ dados }: { dados: Dados }) {
             <small>{dataCurta(c.inicio)} a {emCurso(c) ? 'hoje (em curso)' : dataCurta(c.fim!)}</small>
             {c.nota && <p className="nota">{c.nota}</p>}
             <div className="acoes juntas">
-              <button type="button" className="botao secundario" onClick={() => setNota(c)}>{c.nota ? 'Mudar nota' : 'Escrever nota'}</button>
+              <button type="button" className="botao secundario" aria-label={`${c.nota ? 'Mudar nota' : 'Escrever nota'} de ${c.etiqueta}`} onClick={() => setNota(c)}>{c.nota ? 'Mudar nota' : 'Escrever nota'}</button>
               {podeAnularCiclo(c.etiqueta, dados.ciclos, dados.saldos) && aAnular !== c.etiqueta && (
                 <button type="button" className="botao secundario" onClick={() => setAAnular(c.etiqueta)}>Anular este ciclo</button>
               )}
@@ -102,11 +102,11 @@ function AbrirCiclo({ dados, fechar }: { dados: Dados; fechar: () => void }) {
   const [data, setData] = useState('')
   const ultimo = dados.ciclos.at(-1)
   const valida = dataValida(data) && data <= hojeISO() && (!ultimo || data > ultimo.inicio)
-  const guardar = () => (valida ? abrirNovoCiclo({ data }) : `Escolhe o dia em que o ordenado entrou${ultimo ? `, depois de ${dataCurta(ultimo.inicio)}` : ''} e até hoje.`)
+  const guardar = () => (valida ? abrirNovoCiclo({ data }) : { campo: 'data', texto: `Escolhe o dia em que o ordenado entrou${ultimo ? `, depois de ${dataCurta(ultimo.inicio)}` : ''} e até hoje.` })
   return (
     <JanelaFormulario titulo="Abrir ciclo novo" fechar={fechar} guardar={guardar} botao="Abrir">
       <p>Normalmente não precisas disto: a app propõe o ciclo quando o ordenado aparece no extrato.</p>
-      <div className="campos"><label className="largo"><span>Dia em que o ordenado entrou</span><input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label></div>
+      <div className="campos"><label className="largo"><span>Dia em que o ordenado entrou</span><input type="date" name="data" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label></div>
       {valida && <p>{ultimo && `Fecha ${ultimo.etiqueta} na véspera e abre`} {etiquetaDoCiclo(data)}.</p>}
     </JanelaFormulario>
   )
@@ -154,8 +154,8 @@ function EditarCategoria({ c, usada, fechar }: { c: Categoria | null; usada: boo
   const [tipo, setTipo] = useState<Tipo | ''>(c?.tipo ?? '')
   const [erro, setErro] = useState('')
   const guardar = () => {
-    if (!nome.trim()) return 'Escreve o nome da categoria.'
-    if (!tipo) return 'Escolhe o tipo.'
+    if (!nome.trim()) return { campo: 'nome', texto: 'Escreve o nome da categoria.' }
+    if (!tipo) return { campo: 'tipo', texto: 'Escolhe o tipo.' }
     if (!c) return acrescentarCategoria(nome, tipo)
     return (async () => {
       if (nome !== c.nome) await renomearCategoria(c.nome, nome)
@@ -168,10 +168,10 @@ function EditarCategoria({ c, usada, fechar }: { c: Categoria | null; usada: boo
       extra={c && !usada && <button type="button" className="botao secundario" onClick={() => apagarCategoria(c.nome).then(fechar, (e: unknown) => setErro(mensagemErro(e)))}>Apagar</button>}
     >
       <div className="campos">
-        <CampoTexto nome="Nome" valor={nome} mudar={setNome} largo />
+        <CampoTexto nome="Nome" campo="nome" valor={nome} mudar={setNome} largo />
         <label className="largo">
           <span>Tipo</span>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>
+          <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>
             {!c && <option value="">Escolher…</option>}
             {TIPOS.map((t) => <option key={t}>{t}</option>)}
           </select>

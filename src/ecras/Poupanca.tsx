@@ -75,7 +75,7 @@ function Conta({ c }: { c: ContaPoupanca }) {
       <h2>{c.conta}</h2>
       <strong>{formatarValor(c.atual.saldo)}</strong>
       <small>{c.atual.data ? `a ${dataCurta(c.atual.data)}` : 'sem data'}</small>
-      <div className="acoes"><button type="button" className="botao secundario" onClick={() => setAEditar(true)}>Atualizar saldo</button></div>
+      <div className="acoes"><button type="button" className="botao secundario" aria-label={`Atualizar saldo de ${c.conta}`} onClick={() => setAEditar(true)}>Atualizar saldo</button></div>
       {c.historico.length > 1 && (
         <details>
           <summary>Histórico ({c.historico.length})</summary>
@@ -92,16 +92,16 @@ function EditarSaldo({ c, fechar }: { c: ContaPoupanca; fechar: () => void }) {
   const [data, setData] = useState(hojeISO)
   const guardar = () => {
     const v = lerValor(saldo)
-    if (v === null) return 'Escreve o saldo, por exemplo 1250,00.'
-    if (!dataValida(data) || data > hojeISO()) return 'Escolhe uma data até hoje.'
+    if (v === null) return { campo: 'saldo', texto: 'Escreve o saldo, por exemplo 1250,00.' }
+    if (!dataValida(data) || data > hojeISO()) return { campo: 'data', texto: 'Escolhe uma data até hoje.' }
     return guardarSaldoPoupanca(c.conta, data, v)
   }
   return (
     <JanelaFormulario titulo={c.conta} fechar={fechar} guardar={guardar}>
       <p>Saldo atual na app: {formatarValor(c.atual.saldo)}{c.atual.data && ` a ${dataCurta(c.atual.data)}`}. O anterior fica no histórico.</p>
       <div className="campos">
-        <CampoTexto nome="Novo saldo (€)" valor={saldo} mudar={setSaldo} numero />
-        <label><span>Data</span><input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label>
+        <CampoTexto nome="Novo saldo (€)" campo="saldo" valor={saldo} mudar={setSaldo} numero />
+        <label><span>Data</span><input type="date" name="data" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label>
       </div>
     </JanelaFormulario>
   )
@@ -170,7 +170,7 @@ function CartaoPlano({ p, r }: { p: Plano; r: ReturnType<typeof resumirPlano> })
       <h3>Entradas por ciclo</h3>
       <PorCiclo linhas={r.aportes} bloco="poupanca" planeado={p.aporteMensal} />
       <p className="legenda">{formatarValor(r.totalAportado)} nos ciclos da app.{p.aporteMensal !== null && ' ✓ cumpriu o plano · – ficou abaixo.'}</p>
-      <div className="acoes"><button type="button" className="botao secundario" onClick={() => setAEditar(true)}>Atualizar</button></div>
+      <div className="acoes"><button type="button" className="botao secundario" aria-label={`Atualizar ${p.categoria}`} onClick={() => setAEditar(true)}>Atualizar</button></div>
       {aEditar && <EditarPlano p={p} fechar={() => setAEditar(false)} />}
     </section>
   )
@@ -186,19 +186,21 @@ function EditarPlano({ p, fechar }: { p: Plano; fechar: () => void }) {
     // Um campo em que não mexeste fica com o valor exato que já tinha.
     const ler = (texto: string, antes: string, atual: number | null, f: (t: string) => number | null) => (texto === antes ? atual : texto.trim() ? f(texto) ?? undefined : null)
     const novo = { valorMercado: ler(valor, inicial.valor, p.valorMercado, lerValor), rentabilidade: ler(rent, inicial.rent, p.rentabilidade, lerPercentagem), aporteMensal: ler(aporte, inicial.aporte, p.aporteMensal, lerValor) }
-    if (novo.valorMercado === undefined || novo.aporteMensal === undefined) return 'Escreve os valores assim: 1250,00.'
-    if (novo.rentabilidade === undefined) return 'Escreve a rentabilidade assim: 13,5 ou −7,1.'
-    if (novo.valorMercado !== null && (!dataValida(data) || data > hojeISO())) return 'Escolhe uma data até hoje.'
+    if (novo.valorMercado === undefined || novo.aporteMensal === undefined) {
+      return { campo: novo.valorMercado === undefined ? 'valor' : 'aporte', texto: 'Escreve os valores assim: 1250,00.' }
+    }
+    if (novo.rentabilidade === undefined) return { campo: 'rentabilidade', texto: 'Escreve a rentabilidade assim: 13,5 ou −7,1.' }
+    if (novo.valorMercado !== null && (!dataValida(data) || data > hojeISO())) return { campo: 'data', texto: 'Escolhe uma data até hoje.' }
     return guardarPlanoInvestimento({ categoria: p.categoria, valorMercado: novo.valorMercado, rentabilidade: novo.rentabilidade, aporteMensal: novo.aporteMensal, data: novo.valorMercado === null ? null : data })
   }
   return (
     <JanelaFormulario titulo={p.categoria} fechar={fechar} guardar={guardar}>
       <p>Copia da XTB o valor de mercado e a rentabilidade do mesmo dia.</p>
       <div className="campos">
-        <CampoTexto nome="Valor de mercado (€)" valor={valor} mudar={(v) => { setValor(v); if (data === p.data) setData(hojeISO()) }} numero />
-        <CampoTexto nome="Rentabilidade (%)" valor={rent} mudar={setRent} exemplo="13,5 ou −7,1" />
-        <label><span>Data do valor</span><input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label>
-        <CampoTexto nome="Plano por ciclo (€)" valor={aporte} mudar={setAporte} numero />
+        <CampoTexto nome="Valor de mercado (€)" campo="valor" valor={valor} mudar={(v) => { setValor(v); if (data === p.data) setData(hojeISO()) }} numero />
+        <CampoTexto nome="Rentabilidade (%)" campo="rentabilidade" valor={rent} mudar={setRent} exemplo="13,5 ou −7,1" />
+        <label><span>Data do valor</span><input type="date" name="data" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label>
+        <CampoTexto nome="Plano por ciclo (€)" campo="aporte" valor={aporte} mudar={setAporte} numero />
       </div>
     </JanelaFormulario>
   )

@@ -6,7 +6,7 @@ import { lerValor } from '../calculo/dinheiro.ts'
 import type { Centimos, DataISO } from '../calculo/tipos.ts'
 import { lerColado } from '../importacao/extratos.ts'
 import { classificar } from '../importacao/regras.ts'
-import { comSinal, dataCurta, hojeISO, OpcoesCategoria } from './comum.tsx'
+import { comSinal, dataCurta, hojeISO, MensagemErro, mensagemErro, OpcoesCategoria, type Falha } from './comum.tsx'
 import { useJanela } from './foco.ts'
 
 interface Linha {
@@ -23,7 +23,7 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
   const janela = useJanela()
   const [colar, setColar] = useState(false)
   const [conta, setConta] = useState(contas.find((c) => /revolut/i.test(c)) ?? contas[0] ?? '')
-  const [erro, setErro] = useState('')
+  const [erro, setErro] = useState<Falha | null>(null)
   // Um só
   const [data, setData] = useState(hojeISO)
   const [descricao, setDescricao] = useState('')
@@ -40,13 +40,13 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
   const regra = (d: string, v: Centimos) => classificar({ conta, valor: v, descricao: d, descricaoOriginal: null }, dados.regras) ?? ''
 
   const gravar = (lista: Parameters<typeof acrescentarMovimentos>[0]) =>
-    acrescentarMovimentos(lista).then(fechar, (e: unknown) => setErro(e instanceof Error ? e.message : 'Não consegui guardar.'))
+    acrescentarMovimentos(lista).then(fechar, (e: unknown) => setErro({ texto: mensagemErro(e) }))
 
   function guardarUm() {
     const v = lerValor(valor)
-    if (!dataValida(data)) return setErro('Escolhe a data.')
-    if (!descricao.trim()) return setErro('Escreve a descrição.')
-    if (!v) return setErro('Escreve o valor, por exemplo 23,40.')
+    if (!dataValida(data)) return setErro({ campo: 'data', texto: 'Escolhe a data.' })
+    if (!descricao.trim()) return setErro({ campo: 'descricao', texto: 'Escreve a descrição.' })
+    if (!v) return setErro({ campo: 'valor', texto: 'Escreve o valor, por exemplo 23,40.' })
     const certo = entrada ? Math.abs(v) : -Math.abs(v)
     const daRegra = categoria ? '' : regra(descricao, certo)
     void gravar([{
@@ -57,7 +57,7 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
   function rever() {
     const lidas = lerColado(texto, hojeISO())
     const vistos = new Map<string, number>()
-    setErro(lidas.length ? '' : 'Cola pelo menos uma linha.')
+    setErro(lidas.length ? null : { campo: 'linhas', texto: 'Cola pelo menos uma linha.' })
     setFalhadas(lidas.filter((l) => !l.movimento).map((l) => l.texto))
     setLinhas(lidas.length === 0 ? null : lidas.flatMap(({ movimento: m }) => {
       if (!m) return []
@@ -85,11 +85,11 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
       <h2 id="titulo-acrescentar">Acrescentar</h2>
       {!linhas && (
         <div className="filtros" role="group" aria-label="Quantos">
-          <button type="button" aria-pressed={!colar} onClick={() => { setColar(false); setErro('') }}>Um movimento</button>
-          <button type="button" aria-pressed={colar} onClick={() => { setColar(true); setErro('') }}>Colar várias linhas</button>
+          <button type="button" aria-pressed={!colar} onClick={() => { setColar(false); setErro(null) }}>Um movimento</button>
+          <button type="button" aria-pressed={colar} onClick={() => { setColar(true); setErro(null) }}>Colar várias linhas</button>
         </div>
       )}
-      {erro && <p className="aviso" role="alert">{erro}</p>}
+      <MensagemErro falha={erro} />
 
       {!colar && (
         <form onSubmit={(e) => { e.preventDefault(); guardarUm() }}>
@@ -98,9 +98,9 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
             <button type="button" aria-pressed={entrada} onClick={() => setEntrada(true)}>+ Entrada</button>
           </div>
           <div className="campos">
-            <label><span>Data</span><input type="date" value={data} max="2099-12-31" onChange={(e) => setData(e.target.value)} /></label>
-            <label><span>Valor (€)</span><input type="text" inputMode="decimal" placeholder="23,40" value={valor} onChange={(e) => setValor(e.target.value)} /></label>
-            <label className="largo"><span>Descrição</span><input type="text" value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
+            <label><span>Data</span><input type="date" name="data" value={data} max="2099-12-31" onChange={(e) => setData(e.target.value)} /></label>
+            <label><span>Valor (€)</span><input type="text" name="valor" inputMode="decimal" placeholder="23,40" value={valor} onChange={(e) => setValor(e.target.value)} /></label>
+            <label className="largo"><span>Descrição</span><input type="text" name="descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
             {campoConta}
             <label className="largo">
               <span>Categoria</span>
@@ -125,7 +125,7 @@ export function Acrescentar({ dados, contas, fechar }: { dados: Dados; contas: s
             {campoConta}
             <label className="largo">
               <span>Uma linha por movimento: data, descrição e valor</span>
-              <textarea rows={6} value={texto} placeholder={'12/12 Loja 23,40\n13/12 Devolução +10,00'} onChange={(e) => setTexto(e.target.value)} />
+              <textarea name="linhas" rows={6} value={texto} placeholder={'12/12 Loja 23,40\n13/12 Devolução +10,00'} onChange={(e) => setTexto(e.target.value)} />
             </label>
           </div>
           <p className="legenda">Sem sinal é uma saída. Para uma entrada, põe + antes do valor.</p>
